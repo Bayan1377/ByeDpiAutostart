@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 
@@ -77,7 +78,8 @@ class WatchdogService : Service() {
             try {
                 ContextCompat.startForegroundService(context, Intent(context, WatchdogService::class.java))
             } catch (e: Exception) {
-                AutomationState.lastError = e.message
+                // Без FGS автоматизацию тикает запасной таймер службы доступности.
+                Log.w("WatchdogService", "foreground-сервис не запущен", e)
             }
         }
 

@@ -215,7 +215,9 @@ class SettingsActivity : AppCompatActivity() {
         }
         wallpaper.setOnCheckedChangeListener { _, checked ->
             prefs.wallpaperBackground = checked
-            if (checked && !android.os.Environment.isExternalStorageManager()) {
+            if (checked && android.os.Build.VERSION.SDK_INT >= 30 &&
+                !android.os.Environment.isExternalStorageManager()
+            ) {
                 Toast.makeText(this, R.string.settings_wallpaper_permission, Toast.LENGTH_LONG).show()
                 try {
                     startActivity(

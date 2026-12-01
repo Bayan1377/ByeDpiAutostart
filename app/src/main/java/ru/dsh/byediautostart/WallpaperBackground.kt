@@ -5,15 +5,24 @@ import android.app.WallpaperManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.LayerDrawable
+import android.os.Build
 import android.os.Environment
 import android.view.View
 
 /** Обои рабочего стола как фон приложения (под полупрозрачными карточками). */
 object WallpaperBackground {
 
+    /**
+     * Обои доступны только с Android 11 и только с разрешением «Доступ ко всем файлам»:
+     * на более старых системах метода нет вовсе, а без разрешения WallpaperManager
+     * не отдаёт картинку.
+     */
+    fun isAvailable(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()
+
     fun apply(activity: Activity, root: View) {
         val prefs = Prefs(activity)
-        if (!prefs.wallpaperBackground || !Environment.isExternalStorageManager()) {
+        if (!prefs.wallpaperBackground || !isAvailable()) {
             root.setBackgroundResource(R.drawable.bg_screen)
             return
         }

@@ -32,17 +32,25 @@ object HappPlusClient {
         return try {
             context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             val handler = Handler(Looper.getMainLooper())
+            // Жест и «Назад» по координатам — только когда сверху точно Happ Plus, иначе нажмём в чужом окне.
+            // Нажатие по id кнопки потребовало бы canRetrieveWindowContent (чтение экрана всех приложений).
             handler.postDelayed({
+                if (!onTop()) return@postDelayed
                 AppWatcherService.instance?.tapAtFraction(0.5f, 0.32f)
                 handler.postDelayed({
-                    AppWatcherService.instance?.performBack()
+                    if (onTop()) AppWatcherService.instance?.performBack()
                 }, 900L)
             }, 1_400L)
             true
         } catch (e: Exception) {
-            AutomationState.lastError = e.message
             Log.e(TAG, "Не удалось открыть Happ Plus", e)
             false
         }
+    }
+
+    private fun onTop(): Boolean {
+        val top = AppWatcherService.instance?.foregroundPackage
+        if (top != PACKAGE) Log.w(TAG, "Сверху $top, а не Happ Plus — нажатие пропущено")
+        return top == PACKAGE
     }
 }

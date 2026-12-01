@@ -192,7 +192,5 @@ class Prefs(context: Context) {
         private val TELEGRAM_PACKAGES: List<String> = TargetPackages.TELEGRAM.toList()
 
         val DEFAULT_TARGETS: Set<String> = LEGACY_TARGETS + "org.telegram.messenger"
-
-        fun isTelegram(pkg: String): Boolean = pkg in TELEGRAM_PACKAGES
     }
 }

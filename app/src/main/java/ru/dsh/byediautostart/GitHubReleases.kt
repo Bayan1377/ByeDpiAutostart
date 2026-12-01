@@ -1,0 +1,96 @@
+package ru.dsh.byediautostart
+
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Последний релиз GitHub и скачивание APK — общее для обновлений приложения и ByeByeDPI. */
+object GitHubReleases {
+
+    private const val USER_AGENT = "ByeDpiAutostart"
+
+    /** [apks] — имя файла → ссылка на скачивание, в порядке релиза. */
+    class Release(val version: String, val apks: List<Pair<String, String>>) {
+
+        /** Сборка ByeByeDPI: universal, затем arm64-v8a, затем любая. */
+        fun preferredApk(): String =
+            (apks.firstOrNull { it.first.contains("universal", ignoreCase = true) }
+                ?: apks.firstOrNull { it.first.contains("arm64-v8a", ignoreCase = true) }
+                ?: apks.firstOrNull())?.second
+                ?: throw IOException("В релизе нет APK")
+
+        fun apkNamed(name: String): String =
+            apks.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second
+                ?: throw IOException("В релизе нет APK")
+    }
+
+    fun latest(repo: String): Release {
+        val connection = open("https://api.github.com/repos/$repo/releases/latest", 10_000, 15_000)
+            .apply { setRequestProperty("Accept", "application/vnd.github+json") }
+        try {
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                throw IOException("GitHub ответил ${connection.responseCode}")
+            }
+            val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val version = VersionComparator.normalize(json.optString("tag_name"))
+            val assets = json.getJSONArray("assets")
+            val apks = (0 until assets.length())
+                .map { assets.getJSONObject(it) }
+                .map { it.getString("name") to it.getString("browser_download_url") }
+                .filter { it.first.endsWith(".apk", ignoreCase = true) }
+            return Release(version, apks)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** Качает во временный файл и переименовывает только целиком скачанный APK. */
+    fun download(url: String, target: File, onProgress: (Int) -> Unit) {
+        val dir = target.parentFile ?: throw IOException("Нет папки для загрузки")
+        if (!dir.exists() && !dir.mkdirs()) throw IOException("Не удалось создать папку")
+        val temp = File(target.absolutePath + ".part")
+        temp.delete()
+        val connection = open(url, 15_000, 30_000).apply { instanceFollowRedirects = true }
+        try {
+            if (connection.responseCode !in 200..299) {
+                throw IOException("Скачивание: HTTP ${connection.responseCode}")
+            }
+            val total = connection.contentLengthLong
+            connection.inputStream.use { input ->
+                temp.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var written = 0L
+                    var lastPercent = -1
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                        written += read
+                        if (total > 0) {
+                            val percent = (written * 100 / total).toInt()
+                            if (percent != lastPercent) {
+                                lastPercent = percent
+                                onProgress(percent)
+                            }
+                        }
+                    }
+                }
+            }
+            if (temp.length() < 100_000L) throw IOException("Файл слишком мал")
+            target.delete()
+            if (!temp.renameTo(target)) throw IOException("Не удалось сохранить APK")
+        } finally {
+            connection.disconnect()
+            temp.delete()
+        }
+    }
+
+    private fun open(url: String, connectMs: Int, readMs: Int): HttpURLConnection =
+        (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = connectMs
+            readTimeout = readMs
+            setRequestProperty("User-Agent", USER_AGENT)
+        }
+}

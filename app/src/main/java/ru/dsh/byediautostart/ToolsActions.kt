@@ -54,16 +54,7 @@ object ToolsActions {
     }
 
     fun showQrShare(activity: Activity) {
-        val prefs = Prefs(activity)
-        val github = prefs.githubApkUrl.trim()
-        val server = if (github.isEmpty()) QrShareServer(activity) else null
-        val url = if (github.isNotEmpty()) github else server?.start()
-        if (url == null) {
-            server?.stop()
-            Toast.makeText(activity, R.string.qr_no_wifi, Toast.LENGTH_LONG).show()
-            return
-        }
-        val isGithub = github.isNotEmpty()
+        val url = Prefs(activity).githubApkUrl
 
         val qrSize = (280 * activity.resources.displayMetrics.density).toInt()
         val image = ImageView(activity).apply {
@@ -72,16 +63,12 @@ object ToolsActions {
             setPadding(12, 12, 12, 12)
         }
         try {
-            image.setImageBitmap(QrShareServer.qrBitmap(url, 720))
+            image.setImageBitmap(QrCode.bitmap(url, 720))
         } catch (e: Exception) {
             image.visibility = android.view.View.GONE
         }
         val hint = TextView(activity).apply {
-            text = if (isGithub) {
-                activity.getString(R.string.qr_hint_github)
-            } else {
-                activity.getString(R.string.qr_hint, url)
-            }
+            text = activity.getString(R.string.qr_hint_github)
             textSize = 12f
             gravity = Gravity.CENTER
             setPadding(0, 12, 0, 0)
@@ -109,7 +96,6 @@ object ToolsActions {
             .setPositiveButton(R.string.qr_open_link) { _, _ -> openUrl(activity, url) }
             .setNeutralButton(R.string.qr_copy_link) { _, _ -> copyUrl(activity, url) }
             .setNegativeButton(R.string.qr_close, null)
-            .setOnDismissListener { server?.stop() }
             .create()
             .also { dialog ->
                 dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

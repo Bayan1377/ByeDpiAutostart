@@ -3,9 +3,13 @@ package ru.dsh.byediautostart
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.util.Log
+import java.io.File
+import java.security.MessageDigest
 
 /**
  * Управление официальным ByeByeDPI через его собственную ToggleActivity.
@@ -17,6 +21,23 @@ object ByeDpiClient {
 
     private const val TAG = "ByeDpiClient"
     private const val TOGGLE_SUFFIX = ".activities.ToggleActivity"
+    const val OFFICIAL_PACKAGE = "io.github.romanvht.byedpi"
+
+    /** SHA-256 сертификата romanvht (CN=Roman Kostin); снят с установленного v1.8.2 через apksigner. */
+    private const val CERT_SHA256 = "77451075acea406406475d74d459883a49a64051faf32e42f718f3f9777a8dfb"
+
+    /**
+     * Сертификаты установленного пакета берутся из `signingInfo` (API 28+), а из APK-файла на
+     * Android 9–10 — только из `signatures`, поэтому запрашиваем оба флага.
+     */
+    @Suppress("DEPRECATION")
+    private val SIGNATURE_FLAGS =
+        if (Build.VERSION.SDK_INT >= 28) {
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+
     private val KNOWN_PACKAGES = listOf(
         "io.github.romanvht.byedpi",
         "io.github.romanvht.byedpi.debug",
@@ -31,11 +52,48 @@ object ByeDpiClient {
         }
         for (info in pm.getInstalledPackages(0)) {
             val name = info.packageName.lowercase()
-            if (("byedpi" in name || "byebyedpi" in name) && hasToggleActivity(pm, info.packageName)) {
+            // Чужой пакет с «byedpi» в имени принимаем только с подписью romanvht.
+            if ("byedpi" in name && hasToggleActivity(pm, info.packageName) &&
+                isGenuineInstalled(pm, info.packageName)
+            ) {
                 return info.packageName
             }
         }
         return null
+    }
+
+    /** Скачанный APK — ровно официальный ByeByeDPI, подписанный romanvht. */
+    fun isGenuineApk(context: Context, file: File): Boolean {
+        val info = context.packageManager.getPackageArchiveInfo(file.absolutePath, SIGNATURE_FLAGS) ?: return false
+        return info.packageName == OFFICIAL_PACKAGE && isGenuineCert(signerCerts(info))
+    }
+
+    private fun isGenuineInstalled(pm: PackageManager, pkg: String): Boolean = try {
+        isGenuineCert(signerCerts(pm.getPackageInfo(pkg, SIGNATURE_FLAGS)))
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    internal fun isGenuineCert(certs: List<ByteArray>): Boolean = certs.any { sha256Hex(it) == CERT_SHA256 }
+
+    internal fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    @Suppress("DEPRECATION")
+    private fun signerCerts(info: PackageInfo): List<ByteArray> {
+        if (Build.VERSION.SDK_INT >= 28) {
+            val signing = info.signingInfo
+            if (signing != null) {
+                val certs = if (signing.hasMultipleSigners()) {
+                    signing.apkContentsSigners
+                } else {
+                    signing.signingCertificateHistory
+                }
+                return certs?.map { it.toByteArray() } ?: emptyList()
+            }
+        }
+        // APK-файл на Android 9–10: signingInfo не заполняется, сертификаты лежат в signatures.
+        return info.signatures?.map { it.toByteArray() } ?: emptyList()
     }
 
     fun start(context: Context, pkg: String): Boolean = send(context, pkg, start = true)
@@ -85,7 +143,6 @@ object ByeDpiClient {
             context.startActivity(intent)
             true
         } catch (e: Exception) {
-            AutomationState.lastError = e.message
             Log.e(TAG, "Команда ${if (start) "start" else "stop"} не отправлена", e)
             false
         }

@@ -38,6 +38,7 @@ object AutomationController {
     private var lastForegroundPackage: String? = null
     private var prizrakBackAttempts = 0
     private var screenOff = false
+    private var vpnAlerted = false
 
     @Synchronized
     fun reloadSettings() {
@@ -104,6 +105,9 @@ object AutomationController {
     fun reloadTargets() {
         if (appContext == null) return
         rebuild()
+        // Приложение могло переехать между списками ByeByeDPI/VPN — пересчитываем провайдера.
+        val c = core ?: return
+        if (c.targetActive) applyProvider(c.lastTargetPackage)
     }
 
     /** Пользователь сменил VPN в настройках — сразу переключаем активный сценарий. */
@@ -235,7 +239,10 @@ object AutomationController {
             Provider.HAPP_PLUS -> HappPlusClient.start(app)
             Provider.NONE -> Unit
         }
-        if (startAttempts == 3) Notifications.alertVpn(app)
+        if (startAttempts == 3) {
+            vpnAlerted = true
+            Notifications.alertVpn(app)
+        }
     }
 
     private fun startByeDpi(app: Context) {
@@ -311,16 +318,19 @@ object AutomationController {
 
         if (c.targetActive) {
             if (screenOff && !p.screenOffKeepVpn) return
-            val target = c.lastTargetPackage
-            val wanted = resolveProvider(target)
-            if (wanted != desiredProvider) {
-                applyProvider(target)
+            // Провайдер пересчитывается при входе в приложение и смене настроек (reload*),
+            // а не на каждом тике: resolveProvider ходит в PackageManager.
+            if (desiredProvider == Provider.NONE) {
+                applyProvider(c.lastTargetPackage)
                 return
             }
             if (up) {
                 if (activeProvider == Provider.NONE) activeProvider = desiredProvider
                 startAttempts = 0
-                Notifications.cancel(app, Notifications.ID_VPN)
+                if (vpnAlerted) {
+                    vpnAlerted = false
+                    Notifications.cancel(app, Notifications.ID_VPN)
+                }
             } else {
                 startActiveIfDue()
             }
@@ -360,6 +370,9 @@ object AutomationController {
     }
 
     fun isTargetActive(): Boolean = core?.targetActive == true
+
+    /** Есть ли сценарий, ради которого стоит тикать: цель на экране или пауза перед выключением. */
+    fun needsTick(): Boolean = core?.hasState() == true
 
     /**
      * Службу доступности выключили или система её отвязала. Без неё мы больше не узнаем,

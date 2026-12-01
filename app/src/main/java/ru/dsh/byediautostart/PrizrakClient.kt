@@ -46,7 +46,6 @@ object PrizrakClient {
             context.startActivity(intent)
             true
         } catch (e: Exception) {
-            AutomationState.lastError = e.message
             Log.e(TAG, "Не удалось отправить $action", e)
             false
         }

@@ -23,6 +23,10 @@ class AppWatcherService : AccessibilityService() {
     private var cleanupDone = false
     private var screenReceiverRegistered = false
 
+    @Volatile
+    var foregroundPackage: String? = null
+        private set
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -38,7 +42,10 @@ class AppWatcherService : AccessibilityService() {
      */
     private val fallbackTicker = object : Runnable {
         override fun run() {
-            if (!AutomationState.watchdogRunning) AutomationController.onTick()
+            // В простое не тикаем: onTick ходит в ConnectivityManager и NotificationManager.
+            if (!AutomationState.watchdogRunning && AutomationController.needsTick()) {
+                AutomationController.onTick()
+            }
             handler.postDelayed(this, 5_000L)
         }
     }
@@ -83,6 +90,7 @@ class AppWatcherService : AccessibilityService() {
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = e.packageName?.toString() ?: return
         if (pkg.isBlank()) return
+        foregroundPackage = pkg
         AutomationController.onForeground(pkg)
     }
 

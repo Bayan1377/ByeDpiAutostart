@@ -3,7 +3,6 @@ package ru.dsh.byediautostart
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -12,22 +11,17 @@ import android.os.Looper
 import android.app.NotificationManager
 import android.os.PowerManager
 import android.provider.Settings
-import android.view.Gravity
 import android.view.MenuItem
 import android.view.View
-import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import ru.dsh.byediautostart.databinding.ActivityMainBinding
-import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
@@ -50,7 +44,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         StatusBarCard.apply(this, binding.root)
         binding.toolbar.setBackgroundResource(ThemeManager.headerRes(this))
-        WallpaperBackground.apply(this, binding.root)
 
         alertsCard = findViewById(R.id.alertsCard)
         tvAlertsSummary = findViewById(R.id.tvAlertsSummary)
@@ -101,12 +94,6 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        binding.switchAutomation.setOnCheckedChangeListener { _, checked ->
-            AutomationController.setEnabled(checked)
-            updateSummary()
-            if (checked && !AppWatcherService.isEnabled(this)) showAccessibilityDialog()
-        }
-
         requestNotificationPermissionIfNeeded()
         setupVpnChoice()
         UpdateChecker.maybeCheck(this)
@@ -116,7 +103,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         UpdateChecker.refreshAfterInstall(this)
         refreshPermissions()
-        WallpaperBackground.apply(this, binding.root)
+        applyWallpaperIfChanged()
         CardStyler.apply(this, binding.root)
         setupVpnChoice()
         updateThemeIcon()
@@ -132,6 +119,14 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         handler.removeCallbacks(statusTicker)
         super.onPause()
+    }
+
+    /** Обои декодируются целиком, поэтому перерисовываем фон только при смене настроек. */
+    private fun applyWallpaperIfChanged() {
+        val key = "${prefs.wallpaperBackground}/${prefs.darkTheme}/${WallpaperBackground.isAvailable()}"
+        if (key == wallpaperKey) return
+        wallpaperKey = key
+        WallpaperBackground.apply(this, binding.root)
     }
 
     private fun refreshPermissions() {
@@ -419,76 +414,6 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, AlertsActivity::class.java))
     }
 
-    private fun shareApk() {
-        val dir = getExternalFilesDir("updates")
-        if (dir == null) {
-            Toast.makeText(this, R.string.share_apk_failed, Toast.LENGTH_SHORT).show()
-            return
-        }
-        val apk = File(dir, "ByeDpiAutostart.apk")
-        try {
-            dir.mkdirs()
-            File(applicationInfo.sourceDir).copyTo(apk, overwrite = true)
-            val uri = FileProvider.getUriForFile(this, "$packageName.files", apk)
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "application/vnd.android.package-archive"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(Intent.createChooser(intent, getString(R.string.share_apk_title)))
-        } catch (e: Exception) {
-            Toast.makeText(this, R.string.share_apk_failed, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun showQrShare() {
-        val github = prefs.githubApkUrl.trim()
-        val server = if (github.isEmpty()) QrShareServer(this) else null
-        val url = if (github.isNotEmpty()) github else server?.start()
-        if (url == null) {
-            server?.stop()
-            Toast.makeText(this, R.string.qr_no_wifi, Toast.LENGTH_LONG).show()
-            return
-        }
-        val isGithub = github.isNotEmpty()
-
-        val qrSize = (280 * resources.displayMetrics.density).toInt()
-        val image = ImageView(this).apply {
-            setImageBitmap(QrShareServer.qrBitmap(url, 720))
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundColor(Color.WHITE)
-            setPadding(12, 12, 12, 12)
-        }
-        val hint = TextView(this).apply {
-            text = getString(if (isGithub) R.string.qr_hint_github else R.string.qr_hint, url)
-            textSize = 12f
-            gravity = Gravity.CENTER
-            setPadding(0, 12, 0, 0)
-            setTextIsSelectable(true)
-        }
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(32, 8, 32, 0)
-            addView(
-                image,
-                LinearLayout.LayoutParams(qrSize, qrSize),
-            )
-            addView(hint)
-        }
-
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.qr_title)
-            .setView(container)
-            .setPositiveButton(R.string.qr_close, null)
-            .setOnDismissListener { server?.stop() }
-            .create()
-            .also { dialog ->
-                dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                dialog.show()
-            }
-    }
-
     private fun warnIfDoNotDisturb() {
         if (!prefs.enabled || dndWarned) return
         val nm = getSystemService(NotificationManager::class.java) ?: return
@@ -519,6 +444,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var dndWarned = false
+    private var wallpaperKey: String? = null
     private lateinit var alertsCard: View
     private lateinit var tvAlertsSummary: TextView
     private lateinit var vpnToggle: MaterialButtonToggleGroup

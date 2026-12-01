@@ -170,9 +170,7 @@
     <string name="share_apk_title">Поделиться приложением</string>
     <string name="share_apk_failed">Не удалось подготовить APK</string>
     <string name="qr_title">Передать приложение по QR</string>
-    <string name="qr_hint">Отсканируйте QR на другом телефоне в той же Wi-Fi сети:\n%1$s</string>
     <string name="qr_hint_github">Отсканируйте QR другим телефоном — APK скачается с GitHub. Если камера не читает QR, откройте ссылку ниже:</string>
-    <string name="qr_no_wifi">Нет Wi-Fi — QR-передача работает в одной сети</string>
     <string name="qr_open_link">Открыть ссылку</string>
     <string name="qr_copy_link">Скопировать</string>
     <string name="qr_copied">Ссылка скопирована</string>

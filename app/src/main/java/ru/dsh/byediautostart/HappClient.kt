@@ -33,24 +33,9 @@ object HappClient {
         } catch (e: Exception) {
             emptyList()
         }
-        resolved.firstOrNull { it.activityInfo?.exported == true }
-            ?.activityInfo?.packageName
-            ?.let { return it }
-
-        // Запасной путь: VPN-приложение с «Happ» в названии.
-        try {
-            for (info in context.packageManager.getInstalledPackages(PackageManager.MATCH_ALL)) {
-                if (info.packageName == HappPlusClient.PACKAGE) continue
-                val appInfo = info.applicationInfo ?: continue
-                val label = context.packageManager.getApplicationLabel(appInfo).toString()
-                if (!label.contains("happ", ignoreCase = true)) continue
-                val hasVpn = info.services?.any { it.permission == "android.permission.BIND_VPN_SERVICE" } == true
-                if (hasVpn) return info.packageName
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "scan happ failed", e)
-        }
-        return null
+        // Перебор всех пакетов по названию убран: без GET_SERVICES он ничего не находил,
+        // а грузил подпись каждого установленного приложения.
+        return resolved.firstOrNull { it.activityInfo?.exported == true }?.activityInfo?.packageName
     }
 
     fun isInstalled(context: Context): Boolean = findPackage(context) != null
@@ -68,7 +53,6 @@ object HappClient {
             context.startActivity(intent)
             true
         } catch (e: Exception) {
-            AutomationState.lastError = e.message
             Log.e(TAG, "Не удалось открыть happ://$host", e)
             false
         }

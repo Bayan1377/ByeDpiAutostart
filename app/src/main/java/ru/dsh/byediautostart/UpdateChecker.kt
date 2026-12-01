@@ -8,11 +8,8 @@ import android.net.Uri
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
-import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -25,7 +22,7 @@ object UpdateChecker {
 
     private const val TAG = "UpdateChecker"
     private const val DAY_MS = 24 * 60 * 60 * 1000L
-    private const val API_URL = "https://api.github.com/repos/romanvht/ByeByeDPI/releases/latest"
+    private const val REPO = "romanvht/ByeByeDPI"
     private const val APK_MIME = "application/vnd.android.package-archive"
 
     enum class Status { IDLE, CHECKING, DOWNLOADING, READY, NEED_PERMISSION, ERROR }
@@ -108,11 +105,11 @@ object UpdateChecker {
             return
         }
 
-        val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.files", file)
-        val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, APK_MIME)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
+            val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.files", file)
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, APK_MIME)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             appContext.startActivity(intent)
         } catch (e: Exception) {
             state = UiState(Status.ERROR, message = "Не удалось открыть установщик")
@@ -164,87 +161,21 @@ object UpdateChecker {
     }
 
     private fun fetchLatest(): Release {
-        val connection = (URL(API_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10_000
-            readTimeout = 15_000
-            setRequestProperty("User-Agent", "ByeDpiAutostart/1.1")
-            setRequestProperty("Accept", "application/vnd.github+json")
-        }
-        try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("GitHub ответил ${connection.responseCode}")
-            }
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
-            val json = JSONObject(body)
-            val version = VersionComparator.normalize(json.getString("tag_name"))
-            if (version.isBlank()) throw IOException("Не удалось разобрать версию")
-
-            val assets = json.getJSONArray("assets")
-            var url: String? = null
-            val apks = (0 until assets.length()).map { assets.getJSONObject(it) }
-                .filter { it.getString("name").endsWith(".apk", ignoreCase = true) }
-            val chosen = apks.firstOrNull { it.getString("name").contains("universal", ignoreCase = true) }
-                ?: apks.firstOrNull { it.getString("name").contains("arm64-v8a", ignoreCase = true) }
-                ?: apks.firstOrNull()
-            if (chosen != null) {
-                url = chosen.getString("browser_download_url")
-            }
-            if (url.isNullOrBlank()) throw IOException("В релизе нет APK")
-            return Release(version, url)
-        } finally {
-            connection.disconnect()
-        }
+        val latest = GitHubReleases.latest(REPO)
+        if (latest.version.isBlank()) throw IOException("Не удалось разобрать версию")
+        return Release(latest.version, latest.preferredApk())
     }
 
     private fun download(release: Release, target: File, pkg: String) {
         state = UiState(Status.DOWNLOADING, version = release.version, progress = 0)
-        val dir = target.parentFile ?: throw IOException("Нет папки для загрузки")
-        if (!dir.exists() && !dir.mkdirs()) throw IOException("Не удалось создать папку")
-        val temp = File(target.absolutePath + ".part")
-        if (temp.exists()) temp.delete()
-
-        val connection = (URL(release.url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "ByeDpiAutostart/1.1")
+        GitHubReleases.download(release.url, target) { percent ->
+            state = UiState(Status.DOWNLOADING, release.version, percent)
         }
-        try {
-            if (connection.responseCode !in 200..299) {
-                throw IOException("Скачивание: HTTP ${connection.responseCode}")
-            }
-            val total = connection.contentLengthLong
-            connection.inputStream.use { input ->
-                temp.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    var read: Int
-                    var written = 0L
-                    var lastPercent = -1
-                    while (input.read(buffer).also { read = it } > 0) {
-                        output.write(buffer, 0, read)
-                        written += read
-                        if (total > 0) {
-                            val percent = ((written * 100) / total).toInt()
-                            if (percent != lastPercent) {
-                                lastPercent = percent
-                                state = UiState(Status.DOWNLOADING, release.version, percent)
-                            }
-                        }
-                    }
-                }
-            }
-            if (temp.length() < 100_000L) throw IOException("Файл слишком мал")
-            if (target.exists()) target.delete()
-            if (!temp.renameTo(target)) throw IOException("Не удалось сохранить APK")
-            if (!validate(target, pkg)) {
-                target.delete()
-                throw IOException("Подпись APK не совпадает с установленным ByeByeDPI")
-            }
-            markReady(target, release.version)
-        } finally {
-            connection.disconnect()
-            if (temp.exists()) temp.delete()
+        if (!validate(target, pkg)) {
+            target.delete()
+            throw IOException("Подпись APK не совпадает с установленным ByeByeDPI")
         }
+        markReady(target, release.version)
     }
 
     private fun markReady(file: File, version: String) {

@@ -6,17 +6,14 @@ import android.net.Uri
 import android.util.Log
 import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Проверка обновлений самого ByeDpiAutostart по GitHub-релизам. */
 object AppUpdateChecker {
 
     private const val TAG = "AppUpdateChecker"
-    private const val API_URL = "https://api.github.com/repos/Bayan1377/ByeDpiAutostart/releases/latest"
+    private const val REPO = "Bayan1377/ByeDpiAutostart"
     private val checkedThisLaunch = AtomicBoolean(false)
 
     fun checkOnLaunch(activity: Activity) {
@@ -38,7 +35,7 @@ object AppUpdateChecker {
                 if (!newer) {
                     if (manual) {
                         activity.runOnUiThread {
-                            if (!activity.isFinishing) {
+                            if (!(activity.isFinishing || activity.isDestroyed)) {
                                 Toast.makeText(activity, R.string.app_update_latest, Toast.LENGTH_SHORT).show()
                             }
                         }
@@ -46,14 +43,14 @@ object AppUpdateChecker {
                     return@Thread
                 }
                 activity.runOnUiThread {
-                    if (activity.isFinishing) return@runOnUiThread
+                    if ((activity.isFinishing || activity.isDestroyed)) return@runOnUiThread
                     showDialog(activity, release)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "check failed", e)
                 if (manual) {
                     activity.runOnUiThread {
-                        if (!activity.isFinishing) {
+                        if (!(activity.isFinishing || activity.isDestroyed)) {
                             Toast.makeText(activity, R.string.app_update_error, Toast.LENGTH_LONG).show()
                         }
                     }
@@ -78,33 +75,9 @@ object AppUpdateChecker {
     }
 
     private fun fetchLatest(): Release {
-        val connection = (URL(API_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10_000
-            readTimeout = 15_000
-            setRequestProperty("User-Agent", "ByeDpiAutostart")
-            setRequestProperty("Accept", "application/vnd.github+json")
-        }
-        try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("GitHub ${connection.responseCode}")
-            }
-            val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-            val version = VersionComparator.normalize(json.getString("tag_name"))
-            if (version.isBlank()) throw IOException("Нет версии")
-            val assets = json.getJSONArray("assets")
-            var apkUrl: String? = null
-            for (i in 0 until assets.length()) {
-                val asset = assets.getJSONObject(i)
-                if (asset.getString("name").equals("ByeDpiAutostart.apk", ignoreCase = true)) {
-                    apkUrl = asset.getString("browser_download_url")
-                    break
-                }
-            }
-            if (apkUrl.isNullOrBlank()) throw IOException("В релизе нет APK")
-            return Release(version, apkUrl)
-        } finally {
-            connection.disconnect()
-        }
+        val latest = GitHubReleases.latest(REPO)
+        if (latest.version.isBlank()) throw IOException("Нет версии")
+        return Release(latest.version, latest.apkNamed("ByeDpiAutostart.apk"))
     }
 
     private fun installedVersion(context: android.content.Context): String = try {

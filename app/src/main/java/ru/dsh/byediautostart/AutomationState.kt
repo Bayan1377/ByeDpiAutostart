@@ -5,5 +5,4 @@ object AutomationState {
     @Volatile var vpnUp: Boolean = false
     @Volatile var targetPackage: String? = null
     @Volatile var watchdogRunning: Boolean = false
-    @Volatile var lastError: String? = null
 }

@@ -33,7 +33,8 @@ object HealthMonitor {
     @Volatile private var internetUp = true
     private var lastConnectivityAt = 0L
     private var lastProbeAt = 0L
-    private var strategyFailures = 0
+    @Volatile private var strategyFailures = 0
+    @Volatile private var strategyAlerted = false
     private var lastNoInternetAlertAt = 0L
     private var lastStrategyAlertAt = 0L
     private var lastAccessibilityAlertAt = 0L
@@ -71,10 +72,6 @@ object HealthMonitor {
         alertNoInternet(context.applicationContext)
     }
 
-    fun onTargetInactive(context: Context) {
-        resetStrategy(context.applicationContext)
-    }
-
     fun onPermissions(context: Context, accessibilityEnabled: Boolean, automationEnabled: Boolean) {
         val app = context.applicationContext
         if (accessibilityEnabled) {
@@ -103,10 +100,7 @@ object HealthMonitor {
         executor.execute {
             try {
                 when (probeThroughVpn(context)) {
-                    Probe.OK -> {
-                        strategyFailures = 0
-                        Notifications.cancel(context, Notifications.ID_STRATEGY)
-                    }
+                    Probe.OK -> resetStrategy(context)
 
                     Probe.FAIL -> {
                         strategyFailures++
@@ -115,6 +109,7 @@ object HealthMonitor {
                                 SystemClock.elapsedRealtime() - lastStrategyAlertAt >= ALERT_COOLDOWN_MS)
                         ) {
                             lastStrategyAlertAt = SystemClock.elapsedRealtime()
+                            strategyAlerted = true
                             Notifications.alertStrategy(context)
                         }
                     }
@@ -175,8 +170,11 @@ object HealthMonitor {
         Notifications.alertNoInternet(context)
     }
 
+    /** Снимает уведомление о стратегии, только если оно показывалось — без лишнего IPC на каждом тике. */
     private fun resetStrategy(context: Context) {
         strategyFailures = 0
+        if (!strategyAlerted) return
+        strategyAlerted = false
         Notifications.cancel(context, Notifications.ID_STRATEGY)
     }
 
