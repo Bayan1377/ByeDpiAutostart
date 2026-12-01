@@ -74,19 +74,19 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_PALETTE, "teal") ?: "teal"
         set(value) = sp.edit().putString(KEY_PALETTE, value).apply()
 
-    /** Прямая ссылка на APK в релизе GitHub для QR. */
-    var githubApkUrl: String
+    /**
+     * Прямая ссылка на APK в релизе GitHub для QR. Изменить её в интерфейсе больше нельзя,
+     * поэтому сохранённое в 1.31 произвольное значение принимается только как настоящий адрес
+     * GitHub: иначе опечатка навсегда ломала бы QR.
+     */
+    val githubApkUrl: String
         get() {
             val stored = sp.getString(KEY_GITHUB_APK_URL, "") ?: ""
-            return if (stored.isBlank() || stored.contains("github.com/.../")) {
-                DEFAULT_GITHUB_APK_URL
-            } else {
+            return if (stored.startsWith("https://") && "github.com" in stored) {
                 stored
+            } else {
+                DEFAULT_GITHUB_APK_URL
             }
-        }
-        set(value) {
-            val url = value.trim().ifBlank { DEFAULT_GITHUB_APK_URL }
-            sp.edit().putString(KEY_GITHUB_APK_URL, url).apply()
         }
 
     var lastUpdateCheck: Long

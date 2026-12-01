@@ -38,13 +38,15 @@ object ToolsActions {
             setBackgroundColor(Color.WHITE)
             setPadding(12, 12, 12, 12)
         }
+        var qrFailed = false
         try {
             image.setImageBitmap(QrCode.bitmap(url, 720))
         } catch (e: Exception) {
+            qrFailed = true
             image.visibility = android.view.View.GONE
         }
         val hint = TextView(activity).apply {
-            text = activity.getString(R.string.qr_hint_github)
+            text = activity.getString(if (qrFailed) R.string.qr_failed else R.string.qr_hint_github)
             textSize = 12f
             gravity = Gravity.CENTER
             setPadding(0, 12, 0, 0)
@@ -83,7 +85,7 @@ object ToolsActions {
         try {
             activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (e: Exception) {
-            Toast.makeText(activity, R.string.app_update_error, Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, R.string.qr_open_failed, Toast.LENGTH_SHORT).show()
         }
     }
 

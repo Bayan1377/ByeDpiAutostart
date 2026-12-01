@@ -57,7 +57,6 @@
     <string name="settings_title">Настройки</string>
     <string name="settings_vpn_title">VPN для автоматизации</string>
     <string name="settings_vpn_none">Не выбран (кнопка «+» на главном экране)</string>
-    <string name="settings_vpn_empty">Установленных поддерживаемых VPN нет: Призрак, Incy, Happ</string>
     <string name="settings_vpn_not_installed">%1$s — не установлено</string>
     <string name="settings_vpn_download_hint">Нажмите на неустановленный VPN, чтобы открыть страницу загрузки.</string>
     <string name="settings_vpn_download_message">Приложение не установлено. Открыть страницу загрузки?</string>
@@ -100,7 +99,6 @@
     <string name="btn_update_install">Установить</string>
     <string name="btn_update_retry">Повторить</string>
     <string name="btn_update_allow">Разрешить</string>
-    <string name="app_update_check">Проверить обновление приложения</string>
     <string name="app_update_title">Доступно обновление</string>
     <string name="app_update_text">Вышла версия %1$s. Скачать APK с GitHub?</string>
     <string name="app_update_download">Скачать</string>
@@ -140,11 +138,8 @@
     <string name="vpn_choice_title">VPN для автоматизации</string>
     <string name="vpn_choice_auto">Авто</string>
     <string name="vpn_choice_byedpi">ByeDpi</string>
-    <string name="vpn_choice_prizrak">Призрак</string>
-    <string name="vpn_choice_incy">Incy</string>
     <string name="vpn_choice_custom">VPN</string>
     <string name="vpn_choice_plus">+</string>
-    <string name="vpn_choice_hint_custom">Все приложения — выбранный VPN</string>
     <string name="vpn_choice_hint_none">VPN не выбран — нажмите «+», чтобы выбрать</string>
     <string name="vpn_choice_hint_auto">Telegram — «Призрак», остальные — ByeByeDPI</string>
     <string name="vpn_choice_auto_telegram">Telegram — «Призрак»</string>
@@ -156,16 +151,13 @@
     <string name="vpn_choice_custom_empty">%1$s выбран, приложения не отмечены</string>
     <string name="vpn_choice_single">%1$s — %2$s</string>
     <string name="vpn_choice_selected_missing">Выбранный VPN удалён — выберите другой</string>
-    <string name="vpn_choice_hint_byedpi">Все приложения — ByeByeDPI</string>
-    <string name="vpn_choice_hint_prizrak">Все приложения — «Призрак Box»</string>
-    <string name="vpn_choice_hint_incy">Все приложения — Incy</string>
-    <string name="vpn_choice_prizrak_missing">«Призрак Box» не установлен — будет использован ByeByeDPI</string>
-    <string name="vpn_choice_incy_missing">Incy не установлен — будет использован ByeByeDPI</string>
     <string name="qr_title">Передать приложение по QR</string>
     <string name="qr_hint_github">Отсканируйте QR другим телефоном — APK скачается с GitHub. Если камера не читает QR, откройте ссылку ниже:</string>
     <string name="qr_open_link">Открыть ссылку</string>
     <string name="qr_copy_link">Скопировать</string>
     <string name="qr_copied">Ссылка скопирована</string>
+    <string name="qr_failed">QR не построен — откройте ссылку ниже</string>
+    <string name="qr_open_failed">Не удалось открыть ссылку</string>
     <string name="qr_close">Закрыть</string>
     <string name="byedpi_setup_title">Подбор и белый список</string>
     <string name="byedpi_setup_text">Автоматически принять стратегию ByeByeDPI нельзя: у него нет внешнего API для этого.\n\n1. Откройте ByeByeDPI → «Подбор».\n2. Запустите подбор и примените найденную стратегию.\n3. Белый список: ByeByeDPI → «Списки» → «Белый список».\n\nНаши приложения по умолчанию — YouTube, Instagram, Telegram — уже входят в список целей этого приложения.</string>
@@ -187,7 +179,6 @@
     <string name="dialog_open">Открыть настройки</string>
     <string name="dialog_cancel">Позже</string>
 
-    <string name="toast_byedpi_missing">ByeByeDPI не установлен — открою страницу загрузки</string>
     <string name="toast_settings_missing">Не удалось открыть настройки Android</string>
     <string name="toast_byedpi_opened">Откройте ByeByeDPI и разрешите VPN</string>
 </resources>

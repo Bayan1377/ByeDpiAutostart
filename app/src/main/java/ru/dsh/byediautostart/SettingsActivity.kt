@@ -25,7 +25,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
 
-/** Экран настроек: VPN, задержка выключения, поведение при погашенном экране, оформление. */
+/** Экран настроек: VPN, задержка выключения, экран, оформление, «Поделиться» и «О приложении». */
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var prefs: Prefs
@@ -348,14 +348,17 @@ class SettingsActivity : AppCompatActivity() {
 
     /** Версия установленного пакета — та же, что видит система и магазин. */
     @Suppress("DEPRECATION")
-    private fun appVersion(): Pair<String, Long> {
+    private fun appVersion(): Pair<String, Long> = try {
         val info = packageManager.getPackageInfo(packageName, 0)
         val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             info.longVersionCode
         } else {
             info.versionCode.toLong()
         }
-        return (info.versionName ?: "?") to code
+        (info.versionName ?: "?") to code
+    } catch (e: Exception) {
+        // Экран настроек не должен падать из-за номера версии.
+        "?" to 0L
     }
 
     private fun addCard(parent: LinearLayout, title: String): LinearLayout {
