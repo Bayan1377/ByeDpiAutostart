@@ -958,3 +958,30 @@ P1 — `getPackageArchiveInfo` на Android 9–10 не заполняет `sign
 задержка жеста Happ Plus 1,4 с (P2), имена `KNOWN_PACKAGES` без проверки подписи (P2).
 
 **Публикация.** Релиз `v1.31` с `ByeDpiAutostart.apk`; исходники — в `main`.
+
+## 2026-12-01 18:15 — версия 1.32: настройки без карточки ByeByeDPI, «Поделиться» и версия
+
+**Задача.** Убрать карточку «Приложение и ByeByeDPI»; вместо карточки со ссылкой на APK
+оставить одну кнопку «Поделиться», открывающую QR со ссылкой на скачивание с GitHub;
+показывать в настройках номер версии приложения.
+
+**Сделано.**
+
+- `SettingsActivity`: удалён `buildToolsSection` (include `view_tools`), добавлены
+  `buildShareSection` («Поделиться» → `ToolsActions.showQrShare`) и `buildAboutSection`
+  («О приложении»: версия и сборка из `PackageManager`, без BuildConfig). Удалён
+  `buildGithubSection` — поле ссылки и сохранение больше не нужны, QR берёт
+  `Prefs.DEFAULT_GITHUB_APK_URL`.
+- `view_tools.xml` удалён; из `ToolsActions` убраны `shareApk` (системное меню «Поделиться») и
+  `resetDefaultTargets` (кнопка «Наши приложения по умолчанию» — по решению пользователя ушла
+  вместе с карточкой).
+- Удалены неиспользуемые строки `tools_*`, `share_apk_*`, `defaults_set`, `settings_github_*`,
+  `settings_save(d)`; добавлены `settings_share_title/button`, `settings_about_title/version`.
+- Версия 1.32 / versionCode 36; README обновлён (передача приложения, раздел настроек, версия).
+
+**Проверки на HONOR Magic V6 (Android 17), 1.32.** Установка поверх 1.31 (`adb install -r`),
+открыты «Настройки»: карточки «Приложение и ByeByeDPI» нет, поля со ссылкой нет; внизу
+«Поделиться» с одной кнопкой и «О приложении — Версия 1.32, сборка 36»; нажатие «Поделиться»
+открывает QR-диалог со ссылкой `.../releases/latest/download/ByeDpiAutostart.apk` и кнопками
+«Открыть ссылку», «Скопировать», «Закрыть»; падений в logcat нет. Юнит-тесты 17/17, lint —
+0 ошибок / 28 предупреждений, APK 1 888 537 байт.

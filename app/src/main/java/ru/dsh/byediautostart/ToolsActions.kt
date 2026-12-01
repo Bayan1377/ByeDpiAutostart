@@ -11,11 +11,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.content.FileProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import java.io.File
 
-/** Действия карточки «Приложение и ByeByeDPI», доступные из настроек. */
+/** Действия из настроек: открыть ByeByeDPI и QR со ссылкой на скачивание. */
 object ToolsActions {
 
     fun openByeDpi(activity: Activity) {
@@ -28,28 +26,6 @@ object ToolsActions {
         prefs.byeDpiPackage = pkg
         if (ByeDpiClient.openApp(activity, pkg)) {
             Toast.makeText(activity, R.string.toast_byedpi_opened, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    fun shareApk(activity: Activity) {
-        val dir = activity.getExternalFilesDir("updates")
-        if (dir == null) {
-            Toast.makeText(activity, R.string.share_apk_failed, Toast.LENGTH_SHORT).show()
-            return
-        }
-        val apk = File(dir, "ByeDpiAutostart.apk")
-        try {
-            dir.mkdirs()
-            File(activity.applicationInfo.sourceDir).copyTo(apk, overwrite = true)
-            val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", apk)
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "application/vnd.android.package-archive"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            activity.startActivity(Intent.createChooser(intent, activity.getString(R.string.share_apk_title)))
-        } catch (e: Exception) {
-            Toast.makeText(activity, R.string.share_apk_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -115,13 +91,5 @@ object ToolsActions {
         val clipboard = activity.getSystemService(ClipboardManager::class.java)
         clipboard?.setPrimaryClip(ClipData.newPlainText("ByeDpiAutostart", url))
         Toast.makeText(activity, R.string.qr_copied, Toast.LENGTH_SHORT).show()
-    }
-
-    fun resetDefaultTargets(activity: Activity) {
-        val prefs = Prefs(activity)
-        prefs.targets = Prefs.DEFAULT_TARGETS
-        prefs.vpnTargets = emptySet()
-        AutomationController.reloadTargets()
-        Toast.makeText(activity, R.string.defaults_set, Toast.LENGTH_SHORT).show()
     }
 }

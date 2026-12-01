@@ -4,13 +4,12 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -88,9 +87,9 @@ class SettingsActivity : AppCompatActivity() {
         buildDelaySection(content)
         buildScreenSection(content)
         buildAppearanceSection(content)
-        buildToolsSection(content)
         buildByeDpiDescription(content)
-        buildGithubSection(content)
+        buildShareSection(content)
+        buildAboutSection(content)
 
         setContentView(root)
         StatusBarCard.apply(this, root)
@@ -321,23 +320,6 @@ class SettingsActivity : AppCompatActivity() {
         body.addView(transparency)
     }
 
-    private fun buildToolsSection(parent: LinearLayout) {
-        val tools = layoutInflater.inflate(R.layout.view_tools, parent, false)
-        parent.addView(tools)
-        tools.findViewById<View>(R.id.btnOpenByeDpi).setOnClickListener {
-            ToolsActions.openByeDpi(this)
-        }
-        tools.findViewById<View>(R.id.btnShareApk).setOnClickListener {
-            ToolsActions.shareApk(this)
-        }
-        tools.findViewById<View>(R.id.btnQrShare).setOnClickListener {
-            ToolsActions.showQrShare(this)
-        }
-        tools.findViewById<View>(R.id.btnDefaultApps).setOnClickListener {
-            ToolsActions.resetDefaultTargets(this)
-        }
-    }
-
     private fun buildByeDpiDescription(parent: LinearLayout) {
         val body = addCard(parent, getString(R.string.byedpi_setup_title))
         body.addView(hint(getString(R.string.byedpi_setup_text)))
@@ -348,25 +330,32 @@ class SettingsActivity : AppCompatActivity() {
         body.addView(open)
     }
 
-    private fun buildGithubSection(parent: LinearLayout) {        val body = addCard(parent, getString(R.string.settings_github_title))
-        body.addView(hint(getString(R.string.settings_github_hint)))
-        val input = EditText(this).apply {
-            setSingleLine(true)
-            inputType = InputType.TYPE_TEXT_VARIATION_URI
-            setText(prefs.githubApkUrl)
-            setTextColor(ContextCompat.getColor(context, R.color.text_primary))
-            setHintTextColor(ContextCompat.getColor(context, R.color.text_secondary))
-            hint = "https://github.com/.../ByeDpiAutostart.apk"
+    /** Поделиться — это QR со ссылкой на последний APK в GitHub, а не отправка файла. */
+    private fun buildShareSection(parent: LinearLayout) {
+        val body = addCard(parent, getString(R.string.settings_share_title))
+        val share = MaterialButton(this).apply {
+            text = getString(R.string.settings_share_button)
+            setOnClickListener { ToolsActions.showQrShare(this@SettingsActivity) }
         }
-        body.addView(input)
-        val save = MaterialButton(this).apply {
-            text = getString(R.string.settings_save)
-            setOnClickListener {
-                prefs.githubApkUrl = input.text.toString().trim()
-                Toast.makeText(this@SettingsActivity, R.string.settings_saved, Toast.LENGTH_SHORT).show()
-            }
+        body.addView(share)
+    }
+
+    private fun buildAboutSection(parent: LinearLayout) {
+        val body = addCard(parent, getString(R.string.settings_about_title))
+        val (version, code) = appVersion()
+        body.addView(hint(getString(R.string.settings_about_version, version, code)))
+    }
+
+    /** Версия установленного пакета — та же, что видит система и магазин. */
+    @Suppress("DEPRECATION")
+    private fun appVersion(): Pair<String, Long> {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            info.versionCode.toLong()
         }
-        body.addView(save)
+        return (info.versionName ?: "?") to code
     }
 
     private fun addCard(parent: LinearLayout, title: String): LinearLayout {
