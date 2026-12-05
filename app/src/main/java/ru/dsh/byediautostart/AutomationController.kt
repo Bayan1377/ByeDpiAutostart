@@ -79,6 +79,9 @@ object AutomationController {
         if (AppWatcherService.isEnabled(app)) {
             HealthMonitor.onAccessibilityConnected(app)
         }
+        if (Prefs(app).enabled) {
+            WatchdogService.start(app)
+        }
         rebuild()
     }
 
@@ -98,6 +101,10 @@ object AutomationController {
             core?.reset()
             AutomationState.targetPackage = null
             AutomationState.watchdogRunning = false
+        } else {
+            // Держим foreground-сервис живым постоянно, чтобы система не убила
+            // автоматизацию после выгрузки приложения из недавних.
+            WatchdogService.start(app)
         }
     }
 
@@ -130,7 +137,6 @@ object AutomationController {
         mainHandler.removeCallbacks(dismissPrizrak)
         core?.reset()
         rebuild()
-        WatchdogService.stop(app)
         AutomationState.targetPackage = null
         lastForegroundPackage?.let { onForeground(it) }
     }
@@ -309,7 +315,6 @@ object AutomationController {
             WatchdogService.stop(app)
             return
         }
-
         val now = SystemClock.elapsedRealtime()
         val up = vpn?.isVpnUp() == true
         AutomationState.vpnUp = up
@@ -338,12 +343,11 @@ object AutomationController {
         }
 
         if (!c.hasState()) {
-            WatchdogService.stop(app)
+            // Сервис остаётся foreground, чтобы автоматизация пережила выгрузку.
             return
         }
 
         if (!c.shouldStop(now)) {
-            if (!up) WatchdogService.stop(app)
             return
         }
 
@@ -407,7 +411,6 @@ object AutomationController {
         pendingStart = false
         mainHandler.removeCallbacks(providerStarter)
         mainHandler.removeCallbacks(dismissPrizrak)
-        WatchdogService.stop(app)
         Notifications.cancel(app, Notifications.ID_VPN)
         Notifications.cancel(app, Notifications.ID_STRATEGY)
         Notifications.cancel(app, Notifications.ID_NO_INTERNET)

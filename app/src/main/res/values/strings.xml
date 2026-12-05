@@ -85,7 +85,7 @@
     <string name="settings_share_title">Поделиться</string>
     <string name="settings_share_button">Поделиться</string>
     <string name="settings_about_title">О приложении</string>
-    <string name="settings_about_version">Версия %1$s, сборка %2$d</string>
+    <string name="settings_about_version">Версия %1$s</string>
     <string name="update_checking_title">Проверяем обновления</string>
     <string name="update_checking_text">Смотрим последний релиз ByeByeDPI на GitHub…</string>
     <string name="update_downloading_title">Скачивается ByeByeDPI %1$s</string>
@@ -160,7 +160,7 @@
     <string name="qr_open_failed">Не удалось открыть ссылку</string>
     <string name="qr_close">Закрыть</string>
     <string name="byedpi_setup_title">Подбор и белый список</string>
-    <string name="byedpi_setup_text">Автоматически принять стратегию ByeByeDPI нельзя: у него нет внешнего API для этого.\n\n1. Откройте ByeByeDPI → «Подбор».\n2. Запустите подбор и примените найденную стратегию.\n3. Белый список: ByeByeDPI → «Списки» → «Белый список».\n\nНаши приложения по умолчанию — YouTube, Instagram, Telegram — уже входят в список целей этого приложения.</string>
+    <string name="byedpi_setup_text">Автоматически принять стратегию ByeByeDPI нельзя: у него нет внешнего API для этого.\n\n1. Откройте ByeByeDPI → «Подбор».\n2. Запустите подбор и примените найденную стратегию.\n3. Белый список: ByeByeDPI → «Списки» → «Белый список».\n\nПо умолчанию YouTube и Instagram — в списке ByeByeDPI, Telegram — в списке «Приложения через VPN».</string>
     <string name="byedpi_open">Открыть ByeByeDPI</string>
     <string name="byedpi_install_title">ByeByeDPI не установлен</string>
     <string name="byedpi_install_text">Для автоматизации нужен ByeByeDPI. Скачать APK с GitHub и установить?\n\nAndroid покажет системный установщик и попросит разрешение на установку из этого приложения.</string>

@@ -6,7 +6,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         val prefs = Prefs(this)
-        prefs.migrateTargets()
+        prefs.initializeDefaults()
         ThemeManager.apply(prefs)
         Notifications.ensureChannels(this)
         AutomationController.attach(this)

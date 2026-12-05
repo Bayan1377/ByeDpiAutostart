@@ -18,7 +18,7 @@ class Prefs(context: Context) {
 
     /** Приложения, для которых запускается выбранный пользовательский VPN. */
     var vpnTargets: Set<String>
-        get() = sp.getStringSet(KEY_VPN_TARGETS, emptySet())?.toSet() ?: emptySet()
+        get() = sp.getStringSet(KEY_VPN_TARGETS, DEFAULT_VPN_TARGETS)?.toSet() ?: DEFAULT_VPN_TARGETS
         set(value) = sp.edit().putStringSet(KEY_VPN_TARGETS, value).apply()
 
     /** Какой список целей относится к текущему режиму. */
@@ -135,26 +135,24 @@ class Prefs(context: Context) {
     }
 
     /**
-     * Одноразовая миграция: у старых установок в списке только YouTube и Instagram.
-     * Если пользователь не менял список сам — добавляем установленный Telegram.
+     * Начальные списки: новые установки получают Telegram в VPN-списке.
+     * Старые установки не меняем — у них остаются их текущие настройки.
      */
-    fun migrateTargets() {
-        if (sp.getBoolean(KEY_TELEGRAM_MIGRATED, false)) return
-        val current = targets
-        if (current == LEGACY_TARGETS) {
-            val installedTelegram = TELEGRAM_PACKAGES.filter { isInstalled(it) }
-            if (installedTelegram.isNotEmpty()) {
-                targets = current + installedTelegram
+    fun initializeDefaults() {
+        if (sp.getBoolean(KEY_DEFAULTS_INITIALIZED, false)) return
+        val existing = sp.all.isNotEmpty()
+        if (existing) {
+            if (!sp.contains(KEY_TARGETS)) {
+                targets = LEGACY_TARGETS + "org.telegram.messenger"
             }
+            if (!sp.contains(KEY_VPN_TARGETS)) {
+                vpnTargets = emptySet()
+            }
+        } else {
+            targets = DEFAULT_TARGETS
+            vpnTargets = DEFAULT_VPN_TARGETS
         }
-        sp.edit().putBoolean(KEY_TELEGRAM_MIGRATED, true).apply()
-    }
-
-    private fun isInstalled(pkg: String): Boolean = try {
-        appContext.packageManager.getPackageInfo(pkg, 0)
-        true
-    } catch (e: Exception) {
-        false
+        sp.edit().putBoolean(KEY_DEFAULTS_INITIALIZED, true).apply()
     }
 
     companion object {
@@ -168,7 +166,7 @@ class Prefs(context: Context) {
         private const val KEY_LATEST_VERSION = "latest_version"
         private const val KEY_DOWNLOADED_VERSION = "downloaded_version"
         private const val KEY_DOWNLOADED_PATH = "downloaded_path"
-        private const val KEY_TELEGRAM_MIGRATED = "telegram_migrated"
+        private const val KEY_DEFAULTS_INITIALIZED = "defaults_initialized"
         private const val KEY_VPN_MODE = "vpn_mode"
         private const val KEY_CUSTOM_VPN = "custom_vpn_package"
         private const val KEY_SHUTDOWN_DELAY = "shutdown_delay_ms"
@@ -189,8 +187,9 @@ class Prefs(context: Context) {
             "com.instagram.android",
         )
 
-        private val TELEGRAM_PACKAGES: List<String> = TargetPackages.TELEGRAM.toList()
+        private val TELEGRAM_PACKAGES: Set<String> = TargetPackages.TELEGRAM.toSet()
 
-        val DEFAULT_TARGETS: Set<String> = LEGACY_TARGETS + "org.telegram.messenger"
+        val DEFAULT_TARGETS: Set<String> = LEGACY_TARGETS
+        val DEFAULT_VPN_TARGETS: Set<String> = TELEGRAM_PACKAGES
     }
 }

@@ -60,11 +60,6 @@ class MainActivity : AppCompatActivity() {
         binding.toolbar.inflateMenu(R.menu.main_menu)
         binding.toolbar.setOnMenuItemClickListener { item: MenuItem ->
             when (item.itemId) {
-                R.id.action_update -> {
-                    UpdateChecker.checkNow(this)
-                    true
-                }
-
                 R.id.action_theme -> {
                     ThemeManager.toggle(this, prefs)
                     true

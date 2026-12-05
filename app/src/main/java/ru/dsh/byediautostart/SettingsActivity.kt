@@ -4,7 +4,6 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -52,16 +51,17 @@ class SettingsActivity : AppCompatActivity() {
             setBackgroundResource(ThemeManager.headerRes(this@SettingsActivity))
             setNavigationIcon(R.drawable.ic_arrow_back)
             setNavigationOnClickListener { finish() }
-            inflateMenu(R.menu.settings_menu)
-            setOnMenuItemClickListener { item ->
-                if (item.itemId == R.id.action_app_update) {
-                    AppUpdateChecker.checkNow(this@SettingsActivity)
-                    true
-                } else {
-                    false
-                }
-            }
         }
+        val updateButton = layoutInflater.inflate(R.layout.view_settings_update, toolbar, false)
+        updateButton.setOnClickListener { AppUpdateChecker.checkNow(this) }
+        toolbar.addView(
+            updateButton,
+            androidx.appcompat.widget.Toolbar.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.END,
+            ).apply { rightMargin = dp(4) },
+        )
         root.addView(
             toolbar,
             LinearLayout.LayoutParams(
@@ -342,23 +342,15 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun buildAboutSection(parent: LinearLayout) {
         val body = addCard(parent, getString(R.string.settings_about_title))
-        val (version, code) = appVersion()
-        body.addView(hint(getString(R.string.settings_about_version, version, code)))
+        body.addView(hint(getString(R.string.settings_about_version, appVersion())))
     }
 
     /** Версия установленного пакета — та же, что видит система и магазин. */
-    @Suppress("DEPRECATION")
-    private fun appVersion(): Pair<String, Long> = try {
-        val info = packageManager.getPackageInfo(packageName, 0)
-        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            info.longVersionCode
-        } else {
-            info.versionCode.toLong()
-        }
-        (info.versionName ?: "?") to code
+    private fun appVersion(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
     } catch (e: Exception) {
         // Экран настроек не должен падать из-за номера версии.
-        "?" to 0L
+        "?"
     }
 
     private fun addCard(parent: LinearLayout, title: String): LinearLayout {
