@@ -13,13 +13,13 @@ class Prefs(context: Context) {
         set(value) = sp.edit().putBoolean(KEY_ENABLED, value).apply()
 
     var targets: Set<String>
-        get() = sp.getStringSet(KEY_TARGETS, DEFAULT_TARGETS)?.toSet() ?: DEFAULT_TARGETS
-        set(value) = sp.edit().putStringSet(KEY_TARGETS, value).apply()
+        get() = (sp.getStringSet(KEY_TARGETS, DEFAULT_TARGETS)?.toSet() ?: DEFAULT_TARGETS) - TargetPackages.BROWSERS
+        set(value) = sp.edit().putStringSet(KEY_TARGETS, value - TargetPackages.BROWSERS).apply()
 
     /** Приложения, для которых запускается выбранный пользовательский VPN. */
     var vpnTargets: Set<String>
-        get() = sp.getStringSet(KEY_VPN_TARGETS, DEFAULT_VPN_TARGETS)?.toSet() ?: DEFAULT_VPN_TARGETS
-        set(value) = sp.edit().putStringSet(KEY_VPN_TARGETS, value).apply()
+        get() = (sp.getStringSet(KEY_VPN_TARGETS, DEFAULT_VPN_TARGETS)?.toSet() ?: DEFAULT_VPN_TARGETS) - TargetPackages.BROWSERS
+        set(value) = sp.edit().putStringSet(KEY_VPN_TARGETS, value - TargetPackages.BROWSERS).apply()
 
     /** Какой список целей относится к текущему режиму. */
     fun targetsForMode(): Set<String> = when (vpnMode) {
@@ -54,9 +54,9 @@ class Prefs(context: Context) {
         get() = sp.getLong(KEY_SHUTDOWN_DELAY, 15_000L)
         set(value) = sp.edit().putLong(KEY_SHUTDOWN_DELAY, value).apply()
 
-    /** Оставлять VPN при погашенном экране. */
+    /** Оставлять VPN при погашенном экране. По умолчанию выключаем. */
     var screenOffKeepVpn: Boolean
-        get() = sp.getBoolean(KEY_SCREEN_OFF_KEEP, true)
+        get() = sp.getBoolean(KEY_SCREEN_OFF_KEEP, false)
         set(value) = sp.edit().putBoolean(KEY_SCREEN_OFF_KEEP, value).apply()
 
     /** Обои телефона как фон приложения. */

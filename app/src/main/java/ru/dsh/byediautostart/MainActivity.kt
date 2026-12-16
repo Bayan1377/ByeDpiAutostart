@@ -60,11 +60,6 @@ class MainActivity : AppCompatActivity() {
         binding.toolbar.inflateMenu(R.menu.main_menu)
         binding.toolbar.setOnMenuItemClickListener { item: MenuItem ->
             when (item.itemId) {
-                R.id.action_theme -> {
-                    ThemeManager.toggle(this, prefs)
-                    true
-                }
-
                 R.id.action_settings -> {
                     openSettings()
                     true
@@ -73,7 +68,6 @@ class MainActivity : AppCompatActivity() {
                 else -> false
             }
         }
-        updateThemeIcon()
 
         binding.btnAccessibility.setOnClickListener { openAccessibilitySettings() }
         binding.btnOverlay.setOnClickListener { openOverlaySettings() }
@@ -101,7 +95,6 @@ class MainActivity : AppCompatActivity() {
         applyWallpaperIfChanged()
         CardStyler.apply(this, binding.root)
         setupVpnChoice()
-        updateThemeIcon()
         ByeDpiInstaller.maybeOffer(this)
         warnIfDoNotDisturb()
         Notifications.clearProblems(this)
@@ -384,12 +377,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun openSettings() {
         startActivity(Intent(this, SettingsActivity::class.java))
-    }
-
-    private fun updateThemeIcon() {
-        val item = binding.toolbar.menu.findItem(R.id.action_theme) ?: return
-        item.setIcon(if (prefs.darkTheme) R.drawable.ic_light_mode else R.drawable.ic_dark_mode)
-        item.title = getString(if (prefs.darkTheme) R.string.action_light_theme else R.string.action_dark_theme)
     }
 
     private fun refreshAlerts() {

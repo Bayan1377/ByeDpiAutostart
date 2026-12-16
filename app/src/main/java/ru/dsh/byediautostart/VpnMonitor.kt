@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 
 /** Проверяет системный VPN по событиям сети, а не постоянным перебором всех сетей. */
 class VpnMonitor(context: Context) {
@@ -44,8 +45,26 @@ class VpnMonitor(context: Context) {
     }
 
     fun isVpnUp(): Boolean {
-        if (!listening) vpnUp = detect()
+        // Callback может не прийти для уже существующей VPN-сети на некоторых прошивках;
+        // обновляем состояние из ConnectivityManager при каждой проверке.
+        vpnUp = detect()
         return vpnUp
+    }
+
+    /** UID приложения, которое сейчас держит VPN-сеть (Android 10+). */
+    fun activeVpnUid(): Int? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val manager = cm ?: return null
+        return try {
+            manager.allNetworks.firstOrNull { network ->
+                manager.getNetworkCapabilities(network)
+                    ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            }?.let { network ->
+                manager.getNetworkCapabilities(network)?.ownerUid
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun detect(): Boolean {

@@ -32,6 +32,7 @@ class AppWatcherService : AccessibilityService() {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> AutomationController.onScreenOff()
                 Intent.ACTION_SCREEN_ON -> AutomationController.onScreenOn()
+                Intent.ACTION_USER_PRESENT -> AutomationController.onUserPresent()
             }
         }
     }
@@ -42,12 +43,14 @@ class AppWatcherService : AccessibilityService() {
      */
     private val fallbackTicker = object : Runnable {
         override fun run() {
+            if (AutomationState.watchdogRunning) return
             // В простое не тикаем: onTick ходит в ConnectivityManager и NotificationManager.
-            if (!AutomationState.watchdogRunning && AutomationController.needsTick()) {
+            if (AutomationController.needsTick()) {
                 AutomationController.onTick()
             }
-            val delay = if (AutomationState.watchdogRunning) 30_000L else 5_000L
-            handler.postDelayed(this, delay)
+            if (!AutomationState.watchdogRunning && AutomationController.needsTick()) {
+                handler.postDelayed(this, 30_000L)
+            }
         }
     }
 
@@ -64,13 +67,24 @@ class AppWatcherService : AccessibilityService() {
                 IntentFilter().apply {
                     addAction(Intent.ACTION_SCREEN_OFF)
                     addAction(Intent.ACTION_SCREEN_ON)
+                    addAction(Intent.ACTION_USER_PRESENT)
                 },
-                ContextCompat.RECEIVER_NOT_EXPORTED,
+                ContextCompat.RECEIVER_EXPORTED,
             )
             screenReceiverRegistered = true
         }
         handler.removeCallbacks(fallbackTicker)
+        startFallbackIfNeeded()
+    }
+
+    fun startFallbackIfNeeded() {
+        if (AutomationState.watchdogRunning || !AutomationController.needsTick()) return
+        handler.removeCallbacks(fallbackTicker)
         handler.post(fallbackTicker)
+    }
+
+    fun stopFallback() {
+        handler.removeCallbacks(fallbackTicker)
     }
 
     fun performBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)

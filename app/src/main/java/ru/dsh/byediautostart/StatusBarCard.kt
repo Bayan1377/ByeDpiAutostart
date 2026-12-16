@@ -23,7 +23,10 @@ object StatusBarCard {
 
         WindowCompat.setDecorFitsSystemWindows(activity.window, false)
         activity.window.statusBarColor = Color.TRANSPARENT
+        activity.window.navigationBarColor = Color.TRANSPARENT
         WindowInsetsControllerCompat(activity.window, root).isAppearanceLightStatusBars =
+            !Prefs(activity).darkTheme
+        WindowInsetsControllerCompat(activity.window, root).isAppearanceLightNavigationBars =
             !Prefs(activity).darkTheme
 
         val prefs = Prefs(activity)
@@ -53,6 +56,7 @@ object StatusBarCard {
                 ).apply { setMargins((12 * density).toInt(), 0, (12 * density).toInt(), 0) },
             )
             root.setTag(R.id.status_bar_card_tag, true)
+            val baseBottom = root.paddingBottom
             ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
                 val top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
                 if (top > 0) {
@@ -61,6 +65,13 @@ object StatusBarCard {
                         params.height = top
                         card.layoutParams = params
                     }
+                }
+                val bottom = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime(),
+                ).bottom
+                val targetBottom = baseBottom + bottom
+                if (root.paddingBottom != targetBottom) {
+                    root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, targetBottom)
                 }
                 insets
             }

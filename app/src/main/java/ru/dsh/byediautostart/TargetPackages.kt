@@ -11,4 +11,21 @@ object TargetPackages {
     )
 
     fun isTelegram(pkg: String): Boolean = pkg in TELEGRAM
+
+    /**
+     * Браузеры не могут быть целями: открытие браузера должно выключать VPN,
+     * а не запускать его. Это защищает и от старых настроек, где браузер был отмечен.
+     */
+    val BROWSERS: Set<String> = setOf(
+        "com.yandex.browser",
+        "com.android.chrome",
+        "org.mozilla.firefox",
+        "com.sec.android.app.sbrowser",
+        "com.microsoft.emmx",
+        "com.opera.browser",
+        "com.opera.mini.native",
+        "com.brave.browser",
+        "com.duckduckgo.mobile.android",
+        "com.hihonor.browserhomepage",
+    )
 }

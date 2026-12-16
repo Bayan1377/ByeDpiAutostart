@@ -1,8 +1,10 @@
 package ru.dsh.byediautostart
 
 import android.content.Context
+import android.app.KeyguardManager
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
@@ -40,33 +42,71 @@ object AutomationController {
     private var screenOff = false
     private var vpnAlerted = false
 
+    private val stopDeadlineRunnable = Runnable {
+        if (needsTick()) onTick()
+    }
+
     @Synchronized
     fun reloadSettings() {
         rebuild()
         val c = core ?: return
         if (c.targetActive) applyProvider(c.lastTargetPackage)
+        scheduleStopDeadline()
     }
 
     @Synchronized
     fun onScreenOff() {
         screenOff = true
+        val app = appContext ?: return
         val p = prefs ?: return
         if (p.screenOffKeepVpn) return
-        if (core?.targetActive != true) return
-        if (activeProvider == Provider.NONE) return
-        stopProvider(activeProvider)
-        activeProvider = Provider.NONE
-        pendingStart = false
-        mainHandler.removeCallbacks(providerStarter)
-        mainHandler.removeCallbacks(dismissPrizrak)
+        stopVpnForScreenOff(app)
     }
 
     @Synchronized
     fun onScreenOn() {
+        // Always-on Display может присылать «экран включён» при заблокированном устройстве.
+        // Таймер выключения не отменяем: это делает только реальная разблокировка.
+        if (!screenOff) return
         screenOff = false
         val c = core ?: return
         if (!c.targetActive) return
         if (activeProvider == Provider.NONE) applyProvider(c.lastTargetPackage)
+    }
+
+    @Synchronized
+    fun onUserPresent() {
+        val app = appContext ?: return
+        screenOff = false
+        val c = core ?: return
+        if (!c.targetActive) return
+        if (activeProvider == Provider.NONE) applyProvider(c.lastTargetPackage)
+    }
+
+    /** Надёжная проверка экрана/блокировки из foreground-сервиса. */
+    @Synchronized
+    fun checkScreenState() {
+        val app = appContext ?: return
+        val power = app.getSystemService(PowerManager::class.java)
+        val keyguard = app.getSystemService(KeyguardManager::class.java)
+        if (power?.isInteractive == false || keyguard?.isKeyguardLocked == true) {
+            onScreenOff()
+        } else {
+            onScreenOn()
+        }
+    }
+
+    /** При блокировке/сне выключаем сразу, не дожидаясь пользовательской задержки. */
+    private fun stopVpnForScreenOff(app: Context) {
+        pendingStart = false
+        mainHandler.removeCallbacks(providerStarter)
+        mainHandler.removeCallbacks(dismissPrizrak)
+        if (activeProvider != Provider.NONE) {
+            stopProvider(activeProvider)
+            activeProvider = Provider.NONE
+        }
+        // Если activeProvider устарел/не совпадает с реальным VPN — добиваем владельца сети.
+        stopExternalVpn(app)
     }
 
     fun attach(context: Context) {
@@ -97,6 +137,7 @@ object AutomationController {
             pendingStart = false
             mainHandler.removeCallbacks(providerStarter)
             mainHandler.removeCallbacks(dismissPrizrak)
+            mainHandler.removeCallbacks(stopDeadlineRunnable)
             WatchdogService.stop(app)
             core?.reset()
             AutomationState.targetPackage = null
@@ -187,6 +228,19 @@ object AutomationController {
 
             AutomationCore.Foreground.NEUTRAL -> Unit
         }
+        scheduleStopDeadline()
+    }
+
+    /** Одноразовый таймер на точный момент выключения после выхода из цели. */
+    private fun scheduleStopDeadline() {
+        mainHandler.removeCallbacks(stopDeadlineRunnable)
+        val deadline = core?.pendingStopAt() ?: return
+        val delay = deadline - SystemClock.elapsedRealtime()
+        if (delay <= 0L) {
+            mainHandler.post(stopDeadlineRunnable)
+        } else {
+            mainHandler.postDelayed(stopDeadlineRunnable, delay)
+        }
     }
 
     /**
@@ -220,7 +274,8 @@ object AutomationController {
 
         if (!c.targetActive) return
         if (vpn?.isVpnUp() == true) {
-            if (activeProvider == Provider.NONE) activeProvider = desiredProvider
+            // VPN уже поднят вручную — не присваиваем его автоматизации.
+            // Автосценарий ждёт, пока ручной VPN выключат или погаснет экран.
             startAttempts = 0
             return
         }
@@ -284,6 +339,42 @@ object AutomationController {
         }
     }
 
+    /** Останавливает VPN, запущенный вручную (например, перед сессией браузера). */
+    private fun stopExternalVpn(app: Context) {
+        if (vpn?.isVpnUp() != true) return
+        val uid = vpn?.activeVpnUid()
+        val ownerPackage = uid?.let { owner ->
+            try {
+                app.packageManager.getPackagesForUid(owner)?.firstOrNull()
+            } catch (e: Exception) {
+                null
+            }
+        }
+        val provider = providerForPackage(app, ownerPackage)
+        if (provider != Provider.NONE) {
+            stopProvider(provider)
+        }
+        if (vpn?.isVpnUp() != true) return
+        // Страховка: владелец сети мог не определиться на прошивке Honor.
+        // Останавливаем известные VPN, не запуская UI-автоматизацию Happ Plus.
+        if (IncyClient.isInstalled(app)) IncyClient.stop(app)
+        if (PrizrakClient.isInstalled(app)) PrizrakClient.stop(app)
+        if (HappClient.isInstalled(app)) HappClient.stop(app)
+        val byeDpi = resolveByeDpiPackage(app) ?: return
+        ByeDpiClient.stop(app, byeDpi)
+        ByeDpiClient.killProcess(app, byeDpi)
+    }
+
+    private fun providerForPackage(app: Context, packageName: String?): Provider {
+        if (packageName == null) return Provider.NONE
+        if (packageName == resolveByeDpiPackage(app)) return Provider.BYEDPI
+        if (packageName == PrizrakClient.PACKAGE) return Provider.PRIZRAK
+        if (packageName == IncyClient.PACKAGE) return Provider.INCY
+        if (packageName == HappClient.findPackage(app)) return Provider.HAPP
+        if (packageName == HappPlusClient.PACKAGE) return Provider.HAPP_PLUS
+        return Provider.NONE
+    }
+
     /**
      * «Призрак Box» после START показывает свой экран поверх Telegram.
      * Возвращаем пользователя назад, как только убедимся, что сверху именно Призрак.
@@ -330,7 +421,6 @@ object AutomationController {
                 return
             }
             if (up) {
-                if (activeProvider == Provider.NONE) activeProvider = desiredProvider
                 startAttempts = 0
                 if (vpnAlerted) {
                     vpnAlerted = false
@@ -403,6 +493,7 @@ object AutomationController {
 
     private fun finishCycle(core: AutomationCore) {
         val app = appContext ?: return
+        mainHandler.removeCallbacks(stopDeadlineRunnable)
         core.markStopped()
         AutomationState.targetPackage = null
         activeProvider = Provider.NONE
@@ -460,6 +551,7 @@ object AutomationController {
         val fresh = AutomationCore(p.targetsForMode(), neutral, p.graceMs)
         old?.let { fresh.restore(it.targetActive, it.lastTargetPackage, it.pendingStopAt()) }
         core = fresh
+        scheduleStopDeadline()
     }
 
     private fun buildNeutralPackages(app: Context): Set<String> {

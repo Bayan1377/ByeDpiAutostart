@@ -67,8 +67,8 @@
     <string name="settings_delay_5">Через 5 секунд</string>
     <string name="settings_delay_now">Сразу</string>
     <string name="settings_screen_title">Экран погас, а приложение ещё открыто</string>
-    <string name="settings_screen_keep">Оставить VPN включённым (по умолчанию)</string>
-    <string name="settings_screen_off">Выключать VPN сразу</string>
+    <string name="settings_screen_keep">Оставить VPN включённым</string>
+    <string name="settings_screen_off">Выключать VPN сразу при блокировке или сне</string>
     <string name="settings_appearance_title">Оформление</string>
     <string name="settings_wallpaper">Обои телефона фоном приложения</string>
     <string name="settings_wallpaper_permission">Разрешите приложению доступ ко всем файлам — только так Android 13+ отдаёт настоящие обои. После разрешения включите переключатель ещё раз.</string>

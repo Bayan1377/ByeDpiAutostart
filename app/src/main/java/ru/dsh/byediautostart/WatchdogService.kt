@@ -23,12 +23,15 @@ class WatchdogService : Service() {
 
     private val ticker = object : Runnable {
         override fun run() {
-            if (!AutomationController.needsTick()) return
-            AutomationController.onTick()
-            updateNotification()
-            if (AutomationController.needsTick()) {
-                handler.postDelayed(this, TICK_MS)
+            AutomationController.checkScreenState()
+            val needsTick = AutomationController.needsTick()
+            if (needsTick) {
+                AutomationController.onTick()
+                updateNotification()
             }
+            // В простое не просыпаемся. Активный сценарий проверяем раз в 30 секунд;
+            // блокировка экрана обрабатывается событиями сразу.
+            if (needsTick) handler.postDelayed(this, TICK_MS)
         }
     }
 
@@ -40,6 +43,7 @@ class WatchdogService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundCompat()
         AutomationState.watchdogRunning = true
+        AppWatcherService.instance?.stopFallback()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
         return START_STICKY
@@ -48,6 +52,7 @@ class WatchdogService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
         AutomationState.watchdogRunning = false
+        if (Prefs(this).enabled) AppWatcherService.instance?.startFallbackIfNeeded()
         super.onDestroy()
     }
 
@@ -73,7 +78,7 @@ class WatchdogService : Service() {
     }
 
     companion object {
-        private const val TICK_MS = 5_000L
+        private const val TICK_MS = 30_000L
 
         fun start(context: Context) {
             try {
@@ -81,6 +86,7 @@ class WatchdogService : Service() {
             } catch (e: Exception) {
                 // Без FGS автоматизацию тикает запасной таймер службы доступности.
                 Log.w("WatchdogService", "foreground-сервис не запущен", e)
+                AppWatcherService.instance?.startFallbackIfNeeded()
             }
         }
 
