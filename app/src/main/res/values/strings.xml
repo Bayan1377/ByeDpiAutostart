@@ -48,7 +48,6 @@
 
     <string name="hint_body">1. Выдайте разрешения из списка выше.\n2. Откройте ByeByeDPI один раз и разрешите VPN — иначе система не даст его запустить.\n3. Включите автоматизацию и отметьте приложения в нужном списке: «Приложения ByeByeDPI» или «Приложения через VPN».\n\nЕсли у ByeByeDPI включён «Always-on VPN», выключите его: иначе система поднимет VPN обратно после остановки.</string>
 
-    <string name="action_update">Проверить обновление</string>
     <string name="action_app_update">Обновление</string>
     <string name="action_theme">Сменить тему</string>
     <string name="action_dark_theme">Тёмная тема</string>

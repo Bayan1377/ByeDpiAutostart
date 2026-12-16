@@ -7,7 +7,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 /**
@@ -40,23 +42,29 @@ object StatusBarCard {
             }
         }
 
-        val statusHeight = statusBarHeight(activity)
+        val initialHeight = (24 * density).toInt()
         if (root is LinearLayout) {
             root.addView(
                 card,
                 0,
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    statusHeight,
+                    initialHeight,
                 ).apply { setMargins((12 * density).toInt(), 0, (12 * density).toInt(), 0) },
             )
             root.setTag(R.id.status_bar_card_tag, true)
+            ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+                val top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+                if (top > 0) {
+                    val params = card.layoutParams
+                    if (params.height != top) {
+                        params.height = top
+                        card.layoutParams = params
+                    }
+                }
+                insets
+            }
+            ViewCompat.requestApplyInsets(root)
         }
-    }
-
-    private fun statusBarHeight(activity: Activity): Int {
-        val id = activity.resources.getIdentifier("status_bar_height", "dimen", "android")
-        return if (id > 0) activity.resources.getDimensionPixelSize(id)
-        else (24 * activity.resources.displayMetrics.density).toInt()
     }
 }

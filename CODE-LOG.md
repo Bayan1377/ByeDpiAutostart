@@ -1039,3 +1039,20 @@ P1 — `getPackageArchiveInfo` на Android 9–10 не заполняет `sign
 **Проверки.** `assembleRelease`, `testDebugUnitTest` — 17/17; `lintDebug` — 0 ошибок,
 17 предупреждений (было 19).
 
+## 2026-12-16 19:40 — версия 1.35: чистка ресурсов и WindowInsets
+
+**Задача.** Проверить оптимизации на телефоне и убрать оставшиеся предупреждения lint.
+
+**Сделано.**
+
+- Удалены неиспользуемые `bg_dialog.xml`, `settings_menu.xml`, цвета `dialog_bg`/`on_accent`,
+  строка `action_update`.
+- `StatusBarCard` больше не использует внутренний `status_bar_height` через `getIdentifier`:
+  высота карточки берётся из `WindowInsetsCompat.Type.statusBars()`.
+- Проверено на HONOR Magic V6 (Android 17): установка 1.35 поверх 1.34, «Настройки» открываются,
+  статус-бар-карточка корректной высоты, кнопка «Обновление» с текстом; logcat без падений.
+
+**Проверки.** `assembleRelease`, `testDebugUnitTest` — 17/17; `lintDebug` — 0 ошибок,
+10 предупреждений (оставшиеся — зависимости, policy и старые layout-предупреждения).
+
+
