@@ -53,6 +53,7 @@ object UpdateChecker {
     fun maybeCheck(context: Context) {
         init(context)
         val p = prefs ?: return
+        if (!p.enabled) return
         if (state.status != Status.IDLE) return
         if (System.currentTimeMillis() - p.lastUpdateCheck < DAY_MS) return
         if (ByeDpiClient.findPackage(app!!) == null) return

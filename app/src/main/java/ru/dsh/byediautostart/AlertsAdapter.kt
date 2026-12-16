@@ -2,6 +2,7 @@ package ru.dsh.byediautostart
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import ru.dsh.byediautostart.databinding.ItemAlertBinding
 import java.text.DateFormat
@@ -14,8 +15,20 @@ class AlertsAdapter(
     private var items: List<AlertLog.Entry> = emptyList()
 
     fun submit(entries: List<AlertLog.Entry>) {
+        val old = items
+        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize(): Int = old.size
+            override fun getNewListSize(): Int = entries.size
+            override fun areItemsTheSame(oldPos: Int, newPos: Int): Boolean {
+                val a = old[oldPos]
+                val b = entries[newPos]
+                return a.time == b.time && a.type == b.type && a.title == b.title
+            }
+            override fun areContentsTheSame(oldPos: Int, newPos: Int): Boolean =
+                old[oldPos] == entries[newPos]
+        })
         items = entries
-        notifyDataSetChanged()
+        diff.dispatchUpdatesTo(this)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {

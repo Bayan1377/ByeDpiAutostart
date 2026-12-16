@@ -405,7 +405,6 @@ object AutomationController {
         val app = appContext ?: return
         core.markStopped()
         AutomationState.targetPackage = null
-        AutomationState.watchdogRunning = false
         activeProvider = Provider.NONE
         desiredProvider = Provider.NONE
         pendingStart = false

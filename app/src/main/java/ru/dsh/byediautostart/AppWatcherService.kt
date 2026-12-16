@@ -46,7 +46,8 @@ class AppWatcherService : AccessibilityService() {
             if (!AutomationState.watchdogRunning && AutomationController.needsTick()) {
                 AutomationController.onTick()
             }
-            handler.postDelayed(this, 5_000L)
+            val delay = if (AutomationState.watchdogRunning) 30_000L else 5_000L
+            handler.postDelayed(this, delay)
         }
     }
 

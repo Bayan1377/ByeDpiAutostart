@@ -1020,3 +1020,22 @@ P1 — `getPackageArchiveInfo` на Android 9–10 не заполняет `sign
 проверены главный экран без кнопки обновления, шапка «Обновление» на узком экране 1080×2400,
 запуск `WatchdogService` (`isForeground=true`), список VPN и версия. На телефоне/планшете
 проверить выгрузку из недавних не удалось — устройство было отключено.
+
+## 2026-12-16 19:20 — версия 1.34: оптимизация таймеров, сети и списков
+
+**Задача.** Проверить приложение и оптимизировать расход ресурсов и мелкие неэффективности.
+
+**Сделано.**
+
+- `WatchdogService.ticker`: работает только при `AutomationController.needsTick()`; в простое
+  не просыпается. `watchdogRunning` теперь означает живой foreground-сервис, а не активный сценарий.
+- `AppWatcherService.fallbackTicker`: при работающем FGS просыпается раз в 30 секунд вместо 5;
+  без FGS остаётся 5 секунд.
+- `VpnMonitor`: `NetworkCallback` на VPN-транспорт вместо перебора `allNetworks` на каждом тике;
+  есть fallback-опрос, если callback недоступен.
+- `AlertsAdapter` и `AppListAdapter`: `DiffUtil` вместо `notifyDataSetChanged()`.
+- `UpdateChecker.maybeCheck`: не проверяет обновления ByeByeDPI, если автоматизация выключена.
+
+**Проверки.** `assembleRelease`, `testDebugUnitTest` — 17/17; `lintDebug` — 0 ошибок,
+17 предупреждений (было 19).
+

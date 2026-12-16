@@ -23,9 +23,10 @@ class WatchdogService : Service() {
 
     private val ticker = object : Runnable {
         override fun run() {
+            if (!AutomationController.needsTick()) return
             AutomationController.onTick()
             updateNotification()
-            if (AutomationState.watchdogRunning) {
+            if (AutomationController.needsTick()) {
                 handler.postDelayed(this, TICK_MS)
             }
         }

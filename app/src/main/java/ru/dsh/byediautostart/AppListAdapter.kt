@@ -2,6 +2,7 @@ package ru.dsh.byediautostart
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import ru.dsh.byediautostart.databinding.ItemAppBinding
 
@@ -26,12 +27,22 @@ class AppListAdapter(
 
     private fun applyFilter(query: String) {
         val q = query.trim()
-        visible = if (q.isEmpty()) {
+        val next = if (q.isEmpty()) {
             all
         } else {
             all.filter { it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
         }
-        notifyDataSetChanged()
+        val old = visible
+        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize(): Int = old.size
+            override fun getNewListSize(): Int = next.size
+            override fun areItemsTheSame(oldPos: Int, newPos: Int): Boolean =
+                old[oldPos].packageName == next[newPos].packageName
+            override fun areContentsTheSame(oldPos: Int, newPos: Int): Boolean =
+                old[oldPos] == next[newPos]
+        })
+        visible = next
+        diff.dispatchUpdatesTo(this)
         onCountChanged?.invoke(visible.size)
     }
 
