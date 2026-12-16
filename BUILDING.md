@@ -3,8 +3,8 @@
 ## Что нужно
 
 - JDK 17;
-- Android SDK (platform 34, build-tools 34.0.0);
-- Gradle 8.7.
+- Android SDK (platform 36, build-tools 36.0.0);
+- Gradle 8.13.
 
 ## Debug
 

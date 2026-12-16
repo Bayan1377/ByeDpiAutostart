@@ -1055,4 +1055,23 @@ P1 — `getPackageArchiveInfo` на Android 9–10 не заполняет `sign
 **Проверки.** `assembleRelease`, `testDebugUnitTest` — 17/17; `lintDebug` — 0 ошибок,
 10 предупреждений (оставшиеся — зависимости, policy и старые layout-предупреждения).
 
+## 2026-12-16 19:45 — версия 1.36: новые SDK и AndroidX/Material
+
+**Задача.** Установить новые Android SDK и обновить зависимости, проверив на телефоне.
+
+**Сделано.**
+
+- Установлены `platforms;android-36`, `platforms;android-37.0`, `build-tools;36.0.0`,
+  `build-tools;37.0.0`; скачан Gradle 8.13.
+- AGP `8.13.2`, Kotlin `2.1.20`, `compileSdk = 36`, Gradle `8.13`.
+- Зависимости: `core-ktx 1.17.0`, `appcompat 1.8.0`, `recyclerview 1.4.0`,
+  `constraintlayout 2.2.2`, `material 1.14.0`. `core-ktx 1.19.1` требует AGP 9.1 и
+  `compileSdk 37`, поэтому выбрана 1.17.0.
+- `build.cmd`, `BUILDING.md`, `README.md` обновлены под Gradle 8.13 / SDK 36.
+
+**Проверки.** `assembleRelease`, `testDebugUnitTest` — успешно; `lintDebug` — 0 ошибок
+(42 предупреждения новых библиотек). На HONOR Magic V6 (Android 17) установлена 1.36 поверх
+1.35, «Настройки» открываются, интерфейс и статус-бар без регрессий, logcat без падений.
+
+
 

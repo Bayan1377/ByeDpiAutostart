@@ -101,7 +101,7 @@ VPN-приложениями.
 
 ## Сборка
 
-Нужны JDK 17, Android SDK 34 и Gradle 8.7:
+Нужны JDK 17, Android SDK 36 и Gradle 8.13:
 
 ```bat
 gradle assembleDebug
@@ -130,5 +130,5 @@ APK появится в `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Версия
 
-Текущая версия — **1.35**. История изменений — в
+Текущая версия — **1.36**. История изменений — в
 [релизах](https://github.com/Bayan1377/ByeDpiAutostart/releases) и [CODE-LOG.md](CODE-LOG.md).

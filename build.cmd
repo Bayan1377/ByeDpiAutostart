@@ -16,7 +16,7 @@ set "ANDROID_HOME=%TOOLS%\sdk"
 set "ANDROID_SDK_ROOT=%TOOLS%\sdk"
 set "PATH=%JAVA_HOME%\bin;%PATH%"
 
-call "%TOOLS%\gradle-8.7\bin\gradle.bat" -p "%LINK%" %*
+call "%TOOLS%\gradle-8.13\bin\gradle.bat" -p "%LINK%" %*
 if errorlevel 1 exit /b %errorlevel%
 
 if exist "%LINK%\app\build\outputs\apk\release\app-release.apk" (
