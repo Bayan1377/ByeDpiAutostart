@@ -1325,11 +1325,105 @@ Display.
 
 **Проверки.** `assembleRelease`, `testDebugUnitTest` — успешно; 2.2 установлена.
 
+## 2026-12-17 20:40 — версия 2.3: плитка, виджет, профили, расписание, история, бэкап, автообновление
 
+**Задача.** Реализовать все согласованные функции одним релизом; правила по сети пропущены по
+решению пользователя. Виджет: 1×1 — две настраиваемые кнопки, 2×1 — одна широкая.
 
+**Новые файлы.**
 
+- `Profiles.kt` — `AutomationProfile`, `ProfileStore`: JSON-хранение профилей в
+  SharedPreferences `byedpi_autostart`, основной профиль «Основной», синхронизация с текущими
+  ключами Prefs и переключение активного профиля.
+- `Schedule.kt` — правила по дням недели/интервалам, переход через полночь, выбор первого
+  подходящего правила, `ScheduleReceiver` и `BootReceiver`, AlarmManager
+  `setAndAllowWhileIdle` на следующий перелом правила.
+- `HistoryStore.kt` — последние 500 событий вкл/выкл/оставлен в JSON (локально).
+- `ProfilesActivity.kt`, `ProfileEditActivity.kt`, `ScheduleActivity.kt`, `HistoryActivity.kt` —
+  экраны управления; UI программный, в стиле настроек.
+- `Tile.kt` — `AutomationTileService` и `TileHelper`: плитка вкл/выкл автоматизации.
+- `AutomationWidgetProvider.kt`, `WidgetConfigActivity.kt`, `widget_automation.xml`,
+  `widget_bg.xml`, `widget_button_bg.xml`, `widget_info.xml` — настраиваемый виджет.
+- `BackupManager.kt` — экспорт/импорт всех SharedPreferences (настройки, профили, расписание,
+  история, конфигурация виджетов) в JSON через SAF.
+- `AppUpdateDownloader.kt` — DownloadManager, прогресс-диалог и установка APK через FileProvider.
+- `UiKit.kt` — общий каркас новых экранов.
 
+**Изменения существующих файлов.**
 
+- `Prefs.kt`: `perAppDelays` (JSON), `scheduleEnabled`, `activeProfileId`, `DELAY_NEVER = -1L`.
+- `AutomationCore.kt`: `setStopAt(deadline)` для индивидуальной задержки.
+- `AutomationController.kt`: индивидуальные задержки при выходе, «не выключать» оставляет
+  управляемый VPN до блокировки/ручного стопа, одноразовый таймер сохраняется; история
+  вкл/выкл; `stopVpnNow` для виджета; синхронизация состояния виджета/плитки.
+- `AppPickerActivity.kt`: редактирование списков выбранного профиля (`EXTRA_PROFILE_ID`).
+- `SettingsActivity.kt`: раздел «Профили, расписание и данные», экспорт/импорт, синхронизация
+  активного профиля при паузе.
+- `App.kt`, `MainActivity.kt`: загрузка профилей, применение расписания при запуске/возврате,
+  синхронизация активного профиля при паузе.
+- `AndroidManifest.xml`: TileService, Activity новых экранов, AppWidget provider/config,
+  ScheduleReceiver, BootReceiver, RECEIVE_BOOT_COMPLETED.
+- `strings.xml`: подписи обновления и widget_description.
+- `AppUpdateChecker.kt`: кнопка запуска DownloadManager вместо браузера.
+
+**Тесты.** `AutomationCoreTest`: переопределение дедлайна; `ScheduleTest`: будние интервалы,
+ночное правило через полночь, приоритет правил. `testDebugUnitTest` — успешно.
+
+**Проверки.** `assembleRelease` — успешно; `testDebugUnitTest` — 21 тест, 0 ошибок. APK 2.3:
+2 146 486 байт, SHA-256 `73DADFE0DB2DBFC8D4FA4DAFAFA17A1535BD3E815262BB021243A6B83D777A5D`.
+Телефон на момент установки не был подключён к adb (mDNS его не нашёл), поэтому
+установка/UI-проверка 2.3 на устройстве не выполнена. GitHub не обновлялся — там 2.2.
+
+## 2026-12-19 19:30 — версия 2.4: плавающее/PiP-окно YouTube не завершает сценарий
+
+**Симптом.** При сворачивании YouTube в плавающее окно на рабочем столе Honor активным
+становился рабочий стол, приложение считало это выходом из YouTube и запускало таймер
+выключения VPN.
+
+**Причина.** `AppWatcherService` слушал только `TYPE_WINDOW_STATE_CHANGED` и брал пакет
+события, не проверяя остальные видимые окна; в конфиге службы был `canRetrieveWindowContent=false`.
+
+**Сделано.**
+
+- `accessibility_service_config.xml`: `typeWindowStateChanged|typeWindowsChanged`,
+  `flagDefault|flagRetrieveInteractiveWindows`, `canRetrieveWindowContent=true`.
+- `AppWatcherService`: при смене активного окна, если пакет не целевой, ищет целевой пакет
+  среди всех видимых окон (`AccessibilityService.windows` → `root.packageName`);
+  обрабатывает `TYPE_WINDOWS_CHANGED` и определяет активный пакет по `isActive`.
+- Плавающее/PiP-окно YouTube остаётся целевым, пока видно; после его закрытия активный
+  рабочий стол снова запускает задержанное выключение.
+- Обработка блокировки экрана не менялась — VPN выключается сразу.
+
+**Проверки.** `assembleRelease` — успешно; `testDebugUnitTest` — 21 тест, 0 ошибок. APK 2.4:
+2 147 170 байт, SHA-256 `5AA740E4F0ECC811221A74090228A4FCBC91D370F5E1849E00051329E4C32585`.
+2.4 установлена на HONOR Magic V6, служба доступности включена и привязана
+(`capabilities=33`, события `TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOWS_CHANGED`); главный экран
+и настройки открываются без падений. Сценарий со сворачиванием YouTube в плавающее окно на
+телефоне не воспроизводился.
+
+## 2026-12-19 19:45 — версия 2.5: SHA-256 проверка APK обновления
+
+**Задача.** Перед запуском установщика проверять SHA-256 скачанного APK по данным релиза
+GitHub.
+
+**Сделано.**
+
+- `GitHubReleases.Release` получил карту `digests` из поля `assets[].digest` GitHub API;
+  `digestFor(name)` возвращает digest ассета.
+- `Checksum.kt`: потоковый SHA-256 файла, нормализация `sha256:<hex>`, сравнение через
+  `MessageDigest.isEqual`.
+- `AppUpdateChecker`: без корректного SHA-256 от GitHub обновление не предлагается к установке;
+  digest передаётся в загрузчик.
+- `AppUpdateDownloader`: после `STATUS_SUCCESSFUL` показывает «Проверка SHA-256…», считает хэш
+  в фоне, при несовпадении удаляет APK и отменяет установку; при совпадении открывает
+  системный установщик.
+- `ChecksumTest`: эталон `abc`, формат `sha256:`, верхний регистр, неверный хэш и мусорный digest.
+- Версия **2.5**, versionCode 59.
+
+**Проверки.** `testDebugUnitTest` — 23 теста, 0 ошибок; `assembleRelease` — успешно. APK 2.5:
+2 148 522 байт, SHA-256 `0AFBCEDDB73B49DB5148F976374A3AA6F37A137BFC0668B5195E703FBE490592`.
+2.5 установлена на телефон, служба доступности включена. GitHub API релиза v2.2 отдаёт digest
+`sha256:79ff...81ae`, совпадающий с локальным APK 2.2. Версии 2.3–2.5 не опубликованы.
 
 
 

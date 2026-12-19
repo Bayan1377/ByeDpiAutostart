@@ -81,6 +81,17 @@ class AutomationCoreTest {
     }
 
     @Test
+    fun `индивидуальная задержка переопределяет дедлайн`() {
+        val c = core()
+        c.onForeground(youtube, 0)
+        c.onForeground(launcher, 1_000)
+        c.setStopAt(31_000)
+        assertFalse(c.shouldStop(30_999))
+        assertTrue(c.shouldStop(31_000))
+        assertEquals(31_000L, c.pendingStopAt())
+    }
+
+    @Test
     fun `сброс очищает состояние`() {
         val c = core()
         c.onForeground(youtube, 0)

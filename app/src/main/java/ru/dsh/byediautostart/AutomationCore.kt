@@ -53,6 +53,11 @@ class AutomationCore(
 
     fun pendingStopAt(): Long? = stopAt
 
+    /** Переопределяет момент выключения (индивидуальная задержка приложения). */
+    fun setStopAt(deadline: Long?) {
+        stopAt = deadline
+    }
+
     /** Переносит состояние в новый экземпляр при смене списка приложений. */
     fun restore(active: Boolean, pkg: String?, deadline: Long?) {
         targetActive = active

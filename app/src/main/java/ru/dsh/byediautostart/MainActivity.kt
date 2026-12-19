@@ -90,6 +90,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        ScheduleManager.applyDue(this)
         UpdateChecker.refreshAfterInstall(this)
         refreshPermissions()
         applyWallpaperIfChanged()
@@ -106,6 +107,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         handler.removeCallbacks(statusTicker)
+        ProfileStore.syncCurrent(this, prefs)
         super.onPause()
     }
 

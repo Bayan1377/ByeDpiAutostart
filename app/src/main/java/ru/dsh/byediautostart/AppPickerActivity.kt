@@ -16,6 +16,7 @@ class AppPickerActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private lateinit var adapter: AppListAdapter
     private var otherList: Set<String> = emptySet()
+    private var profile: AutomationProfile? = null
 
     private val isVpnList: Boolean
         get() = intent.getStringExtra(EXTRA_LIST) == LIST_VPN
@@ -29,19 +30,37 @@ class AppPickerActivity : AppCompatActivity() {
         binding.toolbar.setBackgroundResource(ThemeManager.headerRes(this))
 
         prefs = Prefs(this)
-        val selected = (if (isVpnList) prefs.vpnTargets else prefs.targets).toMutableSet()
-        val otherList = if (isVpnList) prefs.targets else prefs.vpnTargets
+        val profileId = intent.getStringExtra(EXTRA_PROFILE_ID)
+        profile = profileId?.let { ProfileStore.get(this, prefs, it) }
+        val selected = (profile?.let { if (isVpnList) it.vpnTargets else it.targets }
+            ?: if (isVpnList) prefs.vpnTargets else prefs.targets).toMutableSet()
+        val otherList = profile?.let { if (isVpnList) it.targets else it.vpnTargets }
+            ?: if (isVpnList) prefs.targets else prefs.vpnTargets
         this.otherList = otherList
 
         adapter = AppListAdapter(selected) { _, _ ->
-            if (isVpnList) {
-                prefs.vpnTargets = selected.toSet()
-                prefs.targets = prefs.targets - selected
+            val p = profile
+            if (p != null) {
+                if (isVpnList) {
+                    p.vpnTargets = selected.toSet()
+                    p.targets = p.targets - selected
+                } else {
+                    p.targets = selected.toSet()
+                    p.vpnTargets = p.vpnTargets - selected
+                }
+                ProfileStore.update(this, prefs, p)
+                if (prefs.activeProfileId == p.id) AutomationController.reloadTargets()
             } else {
-                prefs.targets = selected.toSet()
-                prefs.vpnTargets = prefs.vpnTargets - selected
+                if (isVpnList) {
+                    prefs.vpnTargets = selected.toSet()
+                    prefs.targets = prefs.targets - selected
+                } else {
+                    prefs.targets = selected.toSet()
+                    prefs.vpnTargets = prefs.vpnTargets - selected
+                }
+                ProfileStore.syncCurrent(this, prefs)
+                AutomationController.reloadTargets()
             }
-            AutomationController.reloadTargets()
         }
         adapter.onCountChanged = { count -> binding.tvEmpty.isVisible = count == 0 }
 
@@ -69,7 +88,8 @@ class AppPickerActivity : AppCompatActivity() {
     }
 
     private fun loadApps() {
-        val selected = if (isVpnList) prefs.vpnTargets else prefs.targets
+        val selected = profile?.let { if (isVpnList) it.vpnTargets else it.targets }
+            ?: if (isVpnList) prefs.vpnTargets else prefs.targets
         Thread {
             val pm = packageManager
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -100,6 +120,7 @@ class AppPickerActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_LIST = "list"
+        const val EXTRA_PROFILE_ID = "profile_id"
         const val LIST_VPN = "vpn"
     }
 }

@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -30,6 +31,27 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private var updating = false
     private lateinit var rootView: View
+    private val exportBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            try {
+                val count = BackupManager.exportTo(this, uri)
+                Toast.makeText(this, "Резервная копия сохранена ($count параметров)", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Не удалось сохранить: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    private val importBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val count = BackupManager.importFrom(this, uri)
+                Toast.makeText(this, "Импортировано ($count параметров). Настройки применены.", Toast.LENGTH_LONG).show()
+                recreate()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Не удалось импортировать: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(ThemeManager.themeRes(this))
@@ -86,6 +108,7 @@ class SettingsActivity : AppCompatActivity() {
         buildVpnSection(content)
         buildDelaySection(content)
         buildScreenSection(content)
+        buildDataSection(content)
         buildAppearanceSection(content)
         buildByeDpiDescription(content)
         buildShareSection(content)
@@ -94,6 +117,48 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(root)
         StatusBarCard.apply(this, root)
         CardStyler.apply(this, root)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (::prefs.isInitialized) ProfileStore.syncCurrent(this, prefs)
+    }
+
+    private fun buildDataSection(parent: LinearLayout) {
+        val body = addCard(parent, "Профили, расписание и данные")
+        val buttons = listOf(
+            "Профили" to { startActivity(Intent(this, ProfilesActivity::class.java)) },
+            "Расписание" to { startActivity(Intent(this, ScheduleActivity::class.java)) },
+            "История работы" to { startActivity(Intent(this, HistoryActivity::class.java)) },
+            "Экспорт резервной копии (JSON)" to {
+                val stamp = java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.getDefault()).format(java.util.Date())
+                ProfileStore.syncCurrent(this, prefs)
+                try {
+                    exportBackup.launch("ByeDpiAutostart-backup-$stamp.json")
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Не удалось открыть выбор файла", Toast.LENGTH_LONG).show()
+                }
+            },
+            "Импорт резервной копии" to {
+                try {
+                    importBackup.launch(arrayOf("application/json", "text/plain"))
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Не удалось открыть выбор файла", Toast.LENGTH_LONG).show()
+                }
+            },
+        )
+        buttons.forEach { (label, action) ->
+            val b = MaterialButton(this).apply {
+                text = label
+                isAllCaps = false
+                setOnClickListener { action() }
+            }
+            body.addView(b, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(6) })
+        }
+        body.addView(hint("Резервная копия содержит настройки, профили, расписание, список истории и виджеты. Службу доступности нужно включить заново вручную."))
     }
 
     private fun buildVpnSection(parent: LinearLayout) {

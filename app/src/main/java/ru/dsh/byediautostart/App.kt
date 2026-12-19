@@ -7,9 +7,12 @@ class App : Application() {
         super.onCreate()
         val prefs = Prefs(this)
         prefs.initializeDefaults()
+        ProfileStore.load(this, prefs)
         ThemeManager.apply(prefs)
         Notifications.ensureChannels(this)
         AutomationController.attach(this)
+        ScheduleManager.applyDue(this)
+        ScheduleManager.scheduleNextAlarm(this)
         UpdateChecker.init(this)
     }
 }

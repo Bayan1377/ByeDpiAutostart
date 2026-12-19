@@ -102,11 +102,67 @@ class AppWatcherService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
-        if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val pkg = e.packageName?.toString() ?: return
-        if (pkg.isBlank()) return
-        foregroundPackage = pkg
-        AutomationController.onForeground(pkg)
+        when (e.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                val pkg = e.packageName?.toString() ?: return
+                if (pkg.isBlank()) return
+                deliverForeground(pkg, allowVisibleTarget = true)
+            }
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
+                // YouTube/другое целевое приложение может быть в плавающем или PiP-окне,
+                // когда активным уже стал рабочий стол. Смотрим все видимые окна.
+                val visibleTarget = visibleTargetWindowPackage()
+                if (visibleTarget != null) {
+                    deliverForeground(visibleTarget, allowVisibleTarget = false)
+                } else {
+                    val active = activeWindowPackage()
+                        ?: e.packageName?.toString()?.takeIf { it.isNotBlank() }
+                    if (active != null) {
+                        deliverForeground(active, allowVisibleTarget = false)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun deliverForeground(pkg: String, allowVisibleTarget: Boolean) {
+        val effective = if (isTarget(pkg)) {
+            pkg
+        } else if (allowVisibleTarget) {
+            visibleTargetWindowPackage() ?: pkg
+        } else {
+            pkg
+        }
+        if (effective == foregroundPackage) return
+        foregroundPackage = effective
+        AutomationController.onForeground(effective)
+    }
+
+    private fun isTarget(pkg: String): Boolean =
+        pkg in Prefs(this).targetsForMode()
+
+    private fun visibleTargetWindowPackage(): String? {
+        val targets = Prefs(this).targetsForMode()
+        if (targets.isEmpty()) return null
+        return try {
+            windows.orEmpty().asSequence()
+                .mapNotNull { w ->
+                    try {
+                        w.root?.packageName?.toString()
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                .firstOrNull { it in targets }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun activeWindowPackage(): String? = try {
+        windows.orEmpty().firstOrNull { it.isActive }?.root?.packageName?.toString()
+    } catch (e: Exception) {
+        null
     }
 
     override fun onInterrupt() = Unit

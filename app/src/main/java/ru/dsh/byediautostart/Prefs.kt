@@ -1,6 +1,7 @@
 package ru.dsh.byediautostart
 
 import android.content.Context
+import org.json.JSONObject
 
 /** Настройки приложения: что считаем целевыми приложениями и включена ли автоматизация. */
 class Prefs(context: Context) {
@@ -58,6 +59,35 @@ class Prefs(context: Context) {
     var screenOffKeepVpn: Boolean
         get() = sp.getBoolean(KEY_SCREEN_OFF_KEEP, false)
         set(value) = sp.edit().putBoolean(KEY_SCREEN_OFF_KEEP, value).apply()
+
+    /** Индивидуальные задержки после выхода из приложения; -1 = не выключать. */
+    var perAppDelays: Map<String, Long>
+        get() = try {
+            val json = JSONObject(sp.getString(KEY_PER_APP_DELAYS, "{}") ?: "{}")
+            buildMap {
+                val keys = json.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    put(key, json.optLong(key, 0L))
+                }
+            }
+        } catch (e: Exception) {
+            emptyMap()
+        }
+        set(value) {
+            val json = JSONObject()
+            value.forEach { (pkg, delay) -> json.put(pkg, delay) }
+            sp.edit().putString(KEY_PER_APP_DELAYS, json.toString()).apply()
+        }
+
+    /** Расписание включено. */
+    var scheduleEnabled: Boolean
+        get() = sp.getBoolean(KEY_SCHEDULE_ENABLED, false)
+        set(value) = sp.edit().putBoolean(KEY_SCHEDULE_ENABLED, value).apply()
+
+    var activeProfileId: String
+        get() = sp.getString(KEY_ACTIVE_PROFILE_ID, "main") ?: "main"
+        set(value) = sp.edit().putString(KEY_ACTIVE_PROFILE_ID, value).apply()
 
     /** Обои телефона как фон приложения. */
     var wallpaperBackground: Boolean
@@ -171,6 +201,9 @@ class Prefs(context: Context) {
         private const val KEY_CUSTOM_VPN = "custom_vpn_package"
         private const val KEY_SHUTDOWN_DELAY = "shutdown_delay_ms"
         private const val KEY_SCREEN_OFF_KEEP = "screen_off_keep_vpn"
+        private const val KEY_PER_APP_DELAYS = "per_app_delays"
+        private const val KEY_SCHEDULE_ENABLED = "schedule_enabled"
+        private const val KEY_ACTIVE_PROFILE_ID = "active_profile_id"
         private const val KEY_WALLPAPER = "wallpaper_background"
         private const val KEY_CARD_TRANSPARENCY = "card_transparency"
         private const val KEY_PALETTE = "palette"
@@ -181,6 +214,7 @@ class Prefs(context: Context) {
         const val VPN_MODE_AUTO = "auto"
         const val VPN_MODE_BYEDPI = "byedpi"
         const val VPN_MODE_CUSTOM = "custom"
+        const val DELAY_NEVER = -1L
 
         private val LEGACY_TARGETS: Set<String> = setOf(
             "com.google.android.youtube",

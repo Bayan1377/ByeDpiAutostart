@@ -97,7 +97,9 @@ object AutomationController {
     }
 
     /** При блокировке/сне выключаем сразу, не дожидаясь пользовательской задержки. */
-    private fun stopVpnForScreenOff(app: Context) {
+    private fun stopVpnForScreenOff(app: Context, reason: String = "Блокировка экрана") {
+        val p = prefs
+        val wasUp = activeProvider != Provider.NONE || vpn?.isVpnUp() == true
         pendingStart = false
         mainHandler.removeCallbacks(providerStarter)
         mainHandler.removeCallbacks(dismissPrizrak)
@@ -107,6 +109,30 @@ object AutomationController {
         }
         // Если activeProvider устарел/не совпадает с реальным VPN — добиваем владельца сети.
         stopExternalVpn(app)
+        if (wasUp) {
+            HistoryStore.record(
+                app,
+                "stop",
+                reason,
+                profileName = p?.let { ProfileStore.activeName(app, it) },
+            )
+            AutomationWidgetProvider.updateAll(app)
+            TileHelper.requestUpdate(app)
+        }
+    }
+
+    /** Ручное «Стоп» из виджета или плитки. */
+    @Synchronized
+    fun stopVpnNow(reason: String = "Кнопка «Стоп»") {
+        val app = appContext ?: return
+        prefs ?: return
+        stopVpnForScreenOff(app, reason)
+        core?.reset()
+        desiredProvider = Provider.NONE
+        mainHandler.removeCallbacks(stopDeadlineRunnable)
+        AutomationState.targetPackage = null
+        AutomationWidgetProvider.updateAll(app)
+        TileHelper.requestUpdate(app)
     }
 
     fun attach(context: Context) {
@@ -131,7 +157,16 @@ object AutomationController {
         val p = prefs ?: return
         p.enabled = value
         if (!value) {
+            val wasUp = activeProvider != Provider.NONE || vpn?.isVpnUp() == true
             stopProvider(activeProvider)
+            if (wasUp) {
+                HistoryStore.record(
+                    app,
+                    "stop",
+                    "Автоматизация выключена",
+                    profileName = ProfileStore.activeName(app, p),
+                )
+            }
             activeProvider = Provider.NONE
             desiredProvider = Provider.NONE
             pendingStart = false
@@ -147,6 +182,8 @@ object AutomationController {
             // автоматизацию после выгрузки приложения из недавних.
             WatchdogService.start(app)
         }
+        AutomationWidgetProvider.updateAll(app)
+        TileHelper.requestUpdate(app)
     }
 
     @Synchronized
@@ -207,14 +244,33 @@ object AutomationController {
 
             AutomationCore.Foreground.LEFT_TARGET -> {
                 AutomationState.targetPackage = null
-                if (p.shutdownDelayMs == 0L && activeProvider != Provider.NONE) {
+                val delay = p.perAppDelays[pkg] ?: p.shutdownDelayMs
+                if (delay == Prefs.DELAY_NEVER) {
+                    c.markStopped()
+                    mainHandler.removeCallbacks(stopDeadlineRunnable)
+                    HistoryStore.record(
+                        app,
+                        "keep",
+                        "Выход из приложения: VPN оставлен включённым",
+                        pkg,
+                        ProfileStore.activeName(app, p),
+                    )
+                } else if (delay == 0L && activeProvider != Provider.NONE) {
                     stopProvider(activeProvider)
+                    HistoryStore.record(
+                        app,
+                        "stop",
+                        "Выход из приложения",
+                        pkg,
+                        ProfileStore.activeName(app, p),
+                    )
                     activeProvider = Provider.NONE
                     pendingStart = false
                     mainHandler.removeCallbacks(providerStarter)
                     mainHandler.removeCallbacks(dismissPrizrak)
                     finishCycle(c)
                 } else {
+                    if (delay != p.shutdownDelayMs) c.setStopAt(now + delay)
                     WatchdogService.start(app)
                 }
             }
@@ -291,6 +347,17 @@ object AutomationController {
         }
 
         activeProvider = desiredProvider
+        if (startAttempts == 0) {
+            HistoryStore.record(
+                app,
+                "start",
+                "Открыто целевое приложение",
+                c.lastTargetPackage,
+                ProfileStore.activeName(app, p),
+            )
+            AutomationWidgetProvider.updateAll(app)
+            TileHelper.requestUpdate(app)
+        }
         startAttempts++
         when (activeProvider) {
             Provider.BYEDPI -> startByeDpi(app)
@@ -448,6 +515,13 @@ object AutomationController {
         }
 
         if (!up) {
+            HistoryStore.record(
+                app,
+                "stop",
+                "VPN уже был выключен",
+                c.lastTargetPackage,
+                ProfileStore.activeName(app, p),
+            )
             stopProvider(activeProvider)
             activeProvider = Provider.NONE
             finishCycle(c)

@@ -99,8 +99,9 @@
     <string name="btn_update_retry">Повторить</string>
     <string name="btn_update_allow">Разрешить</string>
     <string name="app_update_title">Доступно обновление</string>
-    <string name="app_update_text">Вышла версия %1$s. Скачать APK с GitHub?</string>
-    <string name="app_update_download">Скачать</string>
+    <string name="app_update_text">Вышла версия %1$s. APK будет скачан с GitHub и проверен по SHA-256 перед установкой. Скачать и установить?</string>
+    <string name="app_update_download">Скачать и установить</string>
+    <string name="widget_description">Быстрое управление автозапуском VPN</string>
     <string name="app_update_latest">У вас последняя версия</string>
     <string name="app_update_error">Не удалось проверить обновление</string>
 

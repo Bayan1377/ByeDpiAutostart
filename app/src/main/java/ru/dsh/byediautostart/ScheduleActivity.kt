@@ -1,0 +1,168 @@
+package ru.dsh.byediautostart
+
+import android.app.TimePickerDialog
+import android.view.View
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.TextView
+import android.widget.Toast
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
+import java.util.Calendar
+import java.util.UUID
+
+class ScheduleActivity : BaseScreenActivity() {
+    override val screenTitle: String = "Расписание"
+    private lateinit var prefs: Prefs
+    private val dayNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+
+    override fun onScreenReady() {
+        prefs = Prefs(this)
+        refresh()
+    }
+
+    override fun refresh() {
+        if (!::prefs.isInitialized) return
+        contentView.removeAllViews()
+        val enabledSwitch = MaterialSwitch(this).apply {
+            text = "Расписание включено"
+            isChecked = prefs.scheduleEnabled
+            setOnCheckedChangeListener { _, checked ->
+                prefs.scheduleEnabled = checked
+                if (checked) ScheduleManager.reschedule(this@ScheduleActivity)
+                else ScheduleManager.cancelAlarm(this@ScheduleActivity)
+            }
+        }
+        contentView.addView(enabledSwitch)
+        hint(
+            "Правила проверяются сверху вниз: срабатывает первое подходящее. " +
+                "Вне правил включается профиль «Основной». Время местное; расписание меняет профиль, " +
+                "но не включает и не выключает ручной VPN.",
+            contentView,
+        )
+        addButton(contentView, "Добавить правило") { editRule(null) }
+        val rules = ScheduleManager.load(this)
+        if (rules.isEmpty()) {
+            val body = addCard("Правил пока нет")
+            hint("Добавьте интервал, например будни 08:00–18:00 → профиль «Работа».", body)
+        }
+        rules.forEach { rule ->
+            val profileName = ProfileStore.get(this, prefs, rule.profileId)?.name ?: "профиль удалён"
+            val body = addCard("${daysLabel(rule.daysMask)}  •  ${timeLabel(rule.startMinute)}–${timeLabel(rule.endMinute)}")
+            hint("Профиль: $profileName", body)
+            addRow(
+                body,
+                button("Изменить") { editRule(rule) },
+                button("Удалить") { deleteRule(rule) },
+            )
+        }
+    }
+
+    private fun daysLabel(mask: Int): String =
+        if (mask == 0x7f) "Каждый день" else dayNames.filterIndexed { i, _ -> (mask and (1 shl i)) != 0 }.joinToString(", ")
+
+    private fun timeLabel(minute: Int): String = "%02d:%02d".format(minute / 60, minute % 60)
+
+    private fun editRule(existing: ScheduleRule?) {
+        val rule = existing ?: ScheduleRule(UUID.randomUUID().toString(), 0, 8 * 60, 18 * 60, ProfileStore.DEFAULT_ID)
+        var daysMask = rule.daysMask
+        var start = rule.startMinute
+        var end = rule.endMinute
+        var profileId = rule.profileId
+        val ctx = this
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        layout.addView(TextView(this).apply { text = "Дни недели"; textSize = 14f })
+        val checks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val boxes = mutableListOf<CheckBox>()
+        dayNames.forEachIndexed { i, name ->
+            val cb = CheckBox(this).apply {
+                text = name
+                textSize = 12f
+                isChecked = (daysMask and (1 shl i)) != 0
+                setOnCheckedChangeListener { _, checked ->
+                    daysMask = if (checked) daysMask or (1 shl i) else daysMask and (1 shl i).inv()
+                }
+            }
+            boxes += cb
+            checks.addView(cb, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        layout.addView(checks)
+        val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun applyMask(mask: Int) {
+            daysMask = mask
+            boxes.forEachIndexed { i, cb -> cb.isChecked = (mask and (1 shl i)) != 0 }
+        }
+        quick.addView(button("Будни") { applyMask(0b0011111) })
+        quick.addView(button("Выходные") { applyMask(0b1100000) })
+        quick.addView(button("Все") { applyMask(0x7f) })
+        layout.addView(quick)
+
+        val startButton = button("Начало: ${timeLabel(start)}") {}
+        val endButton = button("Конец: ${timeLabel(end)}") {}
+        fun pickTime(initial: Int, onPicked: (Int) -> Unit) {
+            TimePickerDialog(ctx, { _, h, m -> onPicked(h * 60 + m) }, initial / 60, initial % 60, true).show()
+        }
+        startButton.setOnClickListener {
+            pickTime(start) {
+                start = it
+                startButton.text = "Начало: ${timeLabel(start)}"
+            }
+        }
+        endButton.setOnClickListener {
+            pickTime(end) {
+                end = it
+                endButton.text = "Конец: ${timeLabel(end)}"
+            }
+        }
+        layout.addView(startButton)
+        layout.addView(endButton)
+        hint("Если конец раньше начала — интервал переходит через полночь. Равное время = весь день.", layout)
+
+        layout.addView(TextView(this).apply { text = "Профиль"; textSize = 14f; setPadding(0, dp(8), 0, 0) })
+        val group = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
+        val profiles = ProfileStore.load(this, prefs)
+        profiles.forEach { p ->
+            val rb = RadioButton(this).apply {
+                id = View.generateViewId()
+                text = p.name
+                tag = p.id
+                isChecked = p.id == profileId
+                setOnClickListener { profileId = p.id }
+            }
+            group.addView(rb)
+        }
+        layout.addView(group)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(if (existing == null) "Новое правило" else "Изменить правило")
+            .setView(layout)
+            .setPositiveButton("Сохранить") { _, _ ->
+                if (daysMask == 0) {
+                    Toast.makeText(ctx, "Выберите хотя бы один день", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val list = ScheduleManager.load(ctx).toMutableList()
+                val idx = list.indexOfFirst { it.id == rule.id }
+                val fresh = ScheduleRule(rule.id, daysMask, start, end, profileId)
+                if (idx >= 0) list[idx] = fresh else list.add(fresh)
+                ScheduleManager.save(ctx, list)
+                if (prefs.scheduleEnabled) ScheduleManager.reschedule(ctx)
+                refresh()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun deleteRule(rule: ScheduleRule) {
+        val list = ScheduleManager.load(this).filter { it.id != rule.id }
+        ScheduleManager.save(this, list)
+        if (prefs.scheduleEnabled) ScheduleManager.reschedule(this) else ScheduleManager.cancelAlarm(this)
+        refresh()
+    }
+}

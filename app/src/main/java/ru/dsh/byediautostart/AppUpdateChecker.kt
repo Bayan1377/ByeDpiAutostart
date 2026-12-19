@@ -64,11 +64,7 @@ object AppUpdateChecker {
             .setTitle(R.string.app_update_title)
             .setMessage(activity.getString(R.string.app_update_text, release.version))
             .setPositiveButton(R.string.app_update_download) { _, _ ->
-                try {
-                    activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.apkUrl)))
-                } catch (e: Exception) {
-                    Toast.makeText(activity, R.string.app_update_error, Toast.LENGTH_LONG).show()
-                }
+                AppUpdateDownloader.download(activity, release.apkUrl, release.version, release.sha256)
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -77,7 +73,10 @@ object AppUpdateChecker {
     private fun fetchLatest(): Release {
         val latest = GitHubReleases.latest(REPO)
         if (latest.version.isBlank()) throw IOException("Нет версии")
-        return Release(latest.version, latest.apkNamed("ByeDpiAutostart.apk"))
+        val name = "ByeDpiAutostart.apk"
+        val digest = Checksum.normalizeExpected(latest.digestFor(name))
+            ?: throw IOException("В релизе нет SHA-256 для $name")
+        return Release(latest.version, latest.apkNamed(name), digest)
     }
 
     private fun installedVersion(context: android.content.Context): String = try {
@@ -86,5 +85,5 @@ object AppUpdateChecker {
         ""
     }
 
-    private data class Release(val version: String, val apkUrl: String)
+    private data class Release(val version: String, val apkUrl: String, val sha256: String)
 }

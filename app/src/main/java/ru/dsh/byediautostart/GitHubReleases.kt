@@ -12,7 +12,11 @@ object GitHubReleases {
     private const val USER_AGENT = "ByeDpiAutostart"
 
     /** [apks] — имя файла → ссылка на скачивание, в порядке релиза. */
-    class Release(val version: String, val apks: List<Pair<String, String>>) {
+    class Release(
+        val version: String,
+        val apks: List<Pair<String, String>>,
+        val digests: Map<String, String> = emptyMap(),
+    ) {
 
         /** Сборка ByeByeDPI: universal, затем arm64-v8a, затем любая. */
         fun preferredApk(): String =
@@ -24,6 +28,9 @@ object GitHubReleases {
         fun apkNamed(name: String): String =
             apks.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second
                 ?: throw IOException("В релизе нет APK")
+
+        fun digestFor(name: String): String? =
+            digests.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
     }
 
     fun latest(repo: String): Release {
@@ -36,11 +43,14 @@ object GitHubReleases {
             val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
             val version = VersionComparator.normalize(json.optString("tag_name"))
             val assets = json.getJSONArray("assets")
-            val apks = (0 until assets.length())
-                .map { assets.getJSONObject(it) }
+            val allAssets = (0 until assets.length()).map { assets.getJSONObject(it) }
+            val apks = allAssets
                 .map { it.getString("name") to it.getString("browser_download_url") }
                 .filter { it.first.endsWith(".apk", ignoreCase = true) }
-            return Release(version, apks)
+            val digests = allAssets.associate { asset ->
+                asset.optString("name") to asset.optString("digest")
+            }.filterValues { it.isNotBlank() }
+            return Release(version, apks, digests)
         } finally {
             connection.disconnect()
         }
