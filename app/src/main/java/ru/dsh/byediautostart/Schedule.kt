@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -84,13 +85,20 @@ object ScheduleManager {
         val app = context.applicationContext
         val prefs = Prefs(app)
         val rules = load(app)
-        if (!prefs.scheduleEnabled || rules.isEmpty()) return
+        if (!prefs.scheduleEnabled || rules.isEmpty()) {
+            cancelAlarm(app)
+            return
+        }
         val now = Calendar.getInstance()
         val day = now.get(Calendar.DAY_OF_WEEK).let { if (it == Calendar.SUNDAY) 7 else it - 1 }
         val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
         val wanted = matchingProfile(rules, day, minute) ?: ProfileStore.DEFAULT_ID
         val p = ProfileStore.get(app, prefs, wanted)
-            ?: ProfileStore.get(app, prefs, ProfileStore.DEFAULT_ID) ?: return
+            ?: ProfileStore.get(app, prefs, ProfileStore.DEFAULT_ID)
+        if (p == null) {
+            scheduleNextAlarm(app)
+            return
+        }
         if (prefs.activeProfileId != p.id) {
             ProfileStore.applyProfile(prefs, p)
             AutomationController.reloadMode()
@@ -165,7 +173,12 @@ object ScheduleManager {
         }
         val pi = alarmIntent(app)
         try {
-            am?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
+            if (am == null) return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && am.canScheduleExactAlarms()) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
+            }
         } catch (e: Exception) {
             // Будильник — оптимизация; при ошибке расписание всё равно применяется при запуске.
         }
@@ -198,8 +211,20 @@ class ScheduleReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         if (context == null) return
-        if (intent?.action == Intent.ACTION_BOOT_COMPLETED) {
+        val action = intent?.action ?: return
+        if (action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == Intent.ACTION_TIME_CHANGED ||
+            action == Intent.ACTION_TIMEZONE_CHANGED
+        ) {
             ScheduleManager.reschedule(context)
+            val prefs = Prefs(context)
+            if (prefs.enabled) {
+                WatchdogService.start(context)
+                if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+                    HealthMonitor.onPermissions(context, AppWatcherService.isOperational(context), true)
+                }
+            }
         }
     }
 }

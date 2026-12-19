@@ -25,6 +25,7 @@ class WatchdogService : Service() {
         override fun run() {
             AutomationController.checkScreenState()
             val needsTick = AutomationController.needsTick()
+            checkAccessibilityBinding()
             if (needsTick) {
                 AutomationController.onTick()
                 updateNotification()
@@ -44,6 +45,7 @@ class WatchdogService : Service() {
         startForegroundCompat()
         AutomationState.watchdogRunning = true
         AppWatcherService.instance?.stopFallback()
+        checkAccessibilityBinding()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
         return START_STICKY
@@ -67,6 +69,12 @@ class WatchdogService : Service() {
         }
         ServiceCompat.startForeground(this, Notifications.ID_RUN, notification, type)
         lastNotifiedVpn = AutomationState.vpnUp
+    }
+
+    private fun checkAccessibilityBinding() {
+        val p = Prefs(this)
+        if (!p.enabled) return
+        HealthMonitor.onPermissions(this, AppWatcherService.isOperational(this), true)
     }
 
     private fun updateNotification() {

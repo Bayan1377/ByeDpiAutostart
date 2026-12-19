@@ -89,6 +89,10 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_ACTIVE_PROFILE_ID, "main") ?: "main"
         set(value) = sp.edit().putString(KEY_ACTIVE_PROFILE_ID, value).apply()
 
+    var lastAccessibilityPromptVersion: String?
+        get() = sp.getString(KEY_A11Y_PROMPT_VERSION, null)
+        set(value) = sp.edit().putString(KEY_A11Y_PROMPT_VERSION, value).apply()
+
     /** Обои телефона как фон приложения. */
     var wallpaperBackground: Boolean
         get() = sp.getBoolean(KEY_WALLPAPER, true)
@@ -204,6 +208,7 @@ class Prefs(context: Context) {
         private const val KEY_PER_APP_DELAYS = "per_app_delays"
         private const val KEY_SCHEDULE_ENABLED = "schedule_enabled"
         private const val KEY_ACTIVE_PROFILE_ID = "active_profile_id"
+        private const val KEY_A11Y_PROMPT_VERSION = "a11y_prompt_version"
         private const val KEY_WALLPAPER = "wallpaper_background"
         private const val KEY_CARD_TRANSPARENCY = "card_transparency"
         private const val KEY_PALETTE = "palette"

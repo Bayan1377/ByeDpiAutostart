@@ -22,6 +22,7 @@ class AppWatcherService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var cleanupDone = false
     private var screenReceiverRegistered = false
+    private var pendingForegroundRunnable: Runnable? = null
 
     @Volatile
     var foregroundPackage: String? = null
@@ -133,9 +134,45 @@ class AppWatcherService : AccessibilityService() {
         } else {
             pkg
         }
+        if (isTarget(effective)) cancelPendingForeground()
         if (effective == foregroundPackage) return
+        if (!isTarget(effective) && foregroundPackage?.let { isTarget(it) } == true) {
+            // Не выключаем VPN сразу: Honor может прислать событие рабочего стола
+            // раньше, чем список окон успеет показать плавающее окно YouTube.
+            if (pendingForegroundRunnable == null) scheduleLeaveConfirmation(effective)
+            return
+        }
+        cancelPendingForeground()
         foregroundPackage = effective
         AutomationController.onForeground(effective)
+    }
+
+    private fun scheduleLeaveConfirmation(pkg: String) {
+        cancelPendingForeground()
+        var attempts = 0
+        val runnable = object : Runnable {
+            override fun run() {
+                pendingForegroundRunnable = null
+                if (visibleTargetWindowPackage() != null) return
+                attempts++
+                if (attempts < WINDOW_CONFIRM_ATTEMPTS) {
+                    pendingForegroundRunnable = this
+                    handler.postDelayed(this, WINDOW_CONFIRM_DELAY_MS)
+                    return
+                }
+                val finalPkg = activeWindowPackage() ?: pkg
+                if (finalPkg == foregroundPackage) return
+                foregroundPackage = finalPkg
+                AutomationController.onForeground(finalPkg)
+            }
+        }
+        pendingForegroundRunnable = runnable
+        handler.postDelayed(runnable, WINDOW_CONFIRM_DELAY_MS)
+    }
+
+    private fun cancelPendingForeground() {
+        pendingForegroundRunnable?.let { handler.removeCallbacks(it) }
+        pendingForegroundRunnable = null
     }
 
     private fun isTarget(pkg: String): Boolean =
@@ -169,12 +206,14 @@ class AppWatcherService : AccessibilityService() {
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         handler.removeCallbacks(fallbackTicker)
+        cancelPendingForeground()
         cleanup()
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(fallbackTicker)
+        cancelPendingForeground()
         if (instance === this) instance = null
         cleanup()
         super.onDestroy()
@@ -214,5 +253,11 @@ class AppWatcherService : AccessibilityService() {
                 ComponentName.unflattenFromString(flat)?.packageName == context.packageName
             }
         }
+
+        /** Служба действительно подключена, а не только записана в настройках. */
+        fun isOperational(context: Context): Boolean = isEnabled(context) && instance != null
+
+        private const val WINDOW_CONFIRM_DELAY_MS = 300L
+        private const val WINDOW_CONFIRM_ATTEMPTS = 3
     }
 }

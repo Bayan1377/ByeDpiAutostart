@@ -31,4 +31,14 @@ class ScheduleTest {
         assertTrue(ScheduleManager.matchingProfile(rules, 1, 9 * 60) == "work")
         assertTrue(ScheduleManager.matchingProfile(rules, 1, 23 * 60) == "night")
     }
+
+    @Test
+    fun `следующая граница расписания находится в будущем`() {
+        val rules = listOf(ScheduleRule("x", 0x7f, 8 * 60, 18 * 60, "main"))
+        val now = System.currentTimeMillis()
+        val next = ScheduleManager.nextBoundary(rules, now)
+        assertTrue(next != null)
+        assertTrue(next!! > now)
+        assertTrue(next <= now + 25 * 60 * 60 * 1000L)
+    }
 }

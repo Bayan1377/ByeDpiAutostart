@@ -27,6 +27,7 @@ object ProfileStore {
 
     fun load(context: Context, prefs: Prefs): MutableList<AutomationProfile> {
         val list = mutableListOf<AutomationProfile>()
+        var dirty = false
         try {
             val raw = sp(context).getString(KEY_PROFILES, null)
             if (!raw.isNullOrBlank()) {
@@ -44,9 +45,12 @@ object ProfileStore {
                         perAppDelays = o.optJSONObject("perAppDelays").toLongMap(),
                     )
                 }
+            } else {
+                dirty = true
             }
         } catch (e: Exception) {
             list.clear()
+            dirty = true
         }
         if (list.none { it.id == DEFAULT_ID }) {
             list.add(
@@ -62,9 +66,14 @@ object ProfileStore {
                     perAppDelays = prefs.perAppDelays,
                 ),
             )
+            dirty = true
         }
-        if (list.none { it.id == prefs.activeProfileId }) prefs.activeProfileId = DEFAULT_ID
-        save(context, list)
+        if (list.none { it.id == prefs.activeProfileId }) {
+            prefs.activeProfileId = DEFAULT_ID
+            dirty = true
+        }
+        // Чтение не должно каждый раз перезаписывать SharedPreferences.
+        if (dirty) save(context, list)
         return list
     }
 
@@ -121,7 +130,9 @@ object ProfileStore {
         val idx = list.indexOfFirst { it.id == prefs.activeProfileId }
         if (idx < 0) return
         val old = list[idx]
-        list[idx] = currentSnapshot(prefs, old.id, old.name)
+        val fresh = currentSnapshot(prefs, old.id, old.name)
+        if (old == fresh) return
+        list[idx] = fresh
         save(context, list)
     }
 

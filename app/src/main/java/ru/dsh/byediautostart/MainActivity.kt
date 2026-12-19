@@ -102,6 +102,7 @@ class MainActivity : AppCompatActivity() {
         refreshAlerts()
         updateState()
         updateSummary()
+        maybePromptAccessibility()
         handler.post(statusTicker)
     }
 
@@ -121,6 +122,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshPermissions() {
         val accessibility = AppWatcherService.isEnabled(this)
+        val accessibilityOperational = AppWatcherService.isOperational(this)
         val overlay = Settings.canDrawOverlays(this)
         val battery = isBatteryOptimizationIgnored()
         val byeDpi = ByeDpiClient.findPackage(this)
@@ -133,14 +135,14 @@ class MainActivity : AppCompatActivity() {
         binding.btnByeDpi.setText(if (byeDpi != null) R.string.btn_byedpi else R.string.btn_install)
         binding.btnOverlay.setText(if (overlay) R.string.btn_byedpi else R.string.btn_overlay)
         binding.btnBattery.setText(if (battery) R.string.btn_byedpi else R.string.btn_battery)
-        HealthMonitor.onPermissions(this, accessibility, prefs.enabled)
+        HealthMonitor.onPermissions(this, accessibilityOperational, prefs.enabled)
 
         binding.switchAutomation.setOnCheckedChangeListener(null)
         binding.switchAutomation.isChecked = prefs.enabled
         binding.switchAutomation.setOnCheckedChangeListener { _, checked ->
             AutomationController.setEnabled(checked)
             updateSummary()
-            if (checked && !AppWatcherService.isEnabled(this)) showAccessibilityDialog()
+            if (checked && !AppWatcherService.isOperational(this)) showAccessibilityDialog()
         }
         updateSummary()
     }
@@ -281,12 +283,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAccessibilityDialog() {
+        prefs.lastAccessibilityPromptVersion = appVersionName()
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.dialog_accessibility_title)
             .setMessage(R.string.dialog_accessibility_text)
             .setPositiveButton(R.string.dialog_open) { _, _ -> openAccessibilitySettings() }
             .setNegativeButton(R.string.dialog_cancel, null)
             .show()
+    }
+
+    /** После обновления APK Honor сбрасывает службу — сразу объясняем, что включить заново. */
+    private fun maybePromptAccessibility() {
+        if (!prefs.enabled || AppWatcherService.isOperational(this)) return
+        val version = appVersionName()
+        if (prefs.lastAccessibilityPromptVersion == version) return
+        showAccessibilityDialog()
+    }
+
+    private fun appVersionName(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName.orEmpty().ifBlank { "?" }
+    } catch (e: Exception) {
+        "?"
     }
 
     private fun setupVpnChoice() {
