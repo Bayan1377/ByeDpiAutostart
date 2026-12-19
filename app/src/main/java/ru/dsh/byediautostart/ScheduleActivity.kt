@@ -1,6 +1,10 @@
 package ru.dsh.byediautostart
 
 import android.app.TimePickerDialog
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
 import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
@@ -12,6 +16,9 @@ import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import java.util.Calendar
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 
 class ScheduleActivity : BaseScreenActivity() {
@@ -45,14 +52,47 @@ class ScheduleActivity : BaseScreenActivity() {
         )
         addButton(contentView, "Добавить правило") { editRule(null) }
         val rules = ScheduleManager.load(this)
+        if (prefs.scheduleEnabled) {
+            val next = ScheduleManager.nextBoundary(rules, System.currentTimeMillis())
+            if (next != null) hint("Следующее переключение: ${nextLabel(next)}", contentView)
+        }
         if (rules.isEmpty()) {
             val body = addCard("Правил пока нет")
             hint("Добавьте интервал, например будни 08:00–18:00 → профиль «Работа».", body)
         }
+        val nowCal = Calendar.getInstance()
+        val today = nowCal.get(Calendar.DAY_OF_WEEK).let { if (it == Calendar.SUNDAY) 7 else it - 1 }
+        val nowMinute = nowCal.get(Calendar.HOUR_OF_DAY) * 60 + nowCal.get(Calendar.MINUTE)
         rules.forEach { rule ->
             val profileName = ProfileStore.get(this, prefs, rule.profileId)?.name ?: "профиль удалён"
-            val body = addCard("${daysLabel(rule.daysMask)}  •  ${timeLabel(rule.startMinute)}–${timeLabel(rule.endMinute)}")
-            hint("Профиль: $profileName", body)
+            val activeNow = prefs.scheduleEnabled && ScheduleManager.isActive(rule, today, nowMinute)
+            val body = addCard("${timeLabel(rule.startMinute)}–${timeLabel(rule.endMinute)}")
+            hint("Профиль: $profileName" + if (activeNow) "  •  действует сейчас" else "", body)
+            val chips = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.START
+                setPadding(0, dp(4), 0, dp(4))
+            }
+            dayNames.forEachIndexed { index, name ->
+                val on = (rule.daysMask and (1 shl index)) != 0
+                val chip = TextView(this).apply {
+                    text = name
+                    textSize = 12f
+                    gravity = Gravity.CENTER
+                    setTypeface(typeface, if (on) Typeface.BOLD else Typeface.NORMAL)
+                    setTextColor(if (on) Color.WHITE else androidx.core.content.ContextCompat.getColor(this@ScheduleActivity, R.color.text_secondary))
+                    background = GradientDrawable().apply {
+                        setColor(if (on) ThemeManager.accentColor(this@ScheduleActivity) else Color.TRANSPARENT)
+                        cornerRadius = dp(12).toFloat()
+                        setStroke(dp(1), androidx.core.content.ContextCompat.getColor(this@ScheduleActivity, R.color.card_stroke))
+                    }
+                    setPadding(dp(6), dp(3), dp(6), dp(3))
+                }
+                chips.addView(chip, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(4)
+                })
+            }
+            body.addView(chips)
             addRow(
                 body,
                 button("Изменить") { editRule(rule) },
@@ -65,6 +105,16 @@ class ScheduleActivity : BaseScreenActivity() {
         if (mask == 0x7f) "Каждый день" else dayNames.filterIndexed { i, _ -> (mask and (1 shl i)) != 0 }.joinToString(", ")
 
     private fun timeLabel(minute: Int): String = "%02d:%02d".format(minute / 60, minute % 60)
+
+    private fun nextLabel(millis: Long): String {
+        val target = Calendar.getInstance().apply { timeInMillis = millis }
+        val now = Calendar.getInstance()
+        val sameDay = target.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
+            target.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)
+        val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+        return if (sameDay) "сегодня ${fmt.format(Date(millis))}"
+        else SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(millis))
+    }
 
     private fun editRule(existing: ScheduleRule?) {
         val rule = existing ?: ScheduleRule(UUID.randomUUID().toString(), 0, 8 * 60, 18 * 60, ProfileStore.DEFAULT_ID)

@@ -20,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -31,6 +32,9 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private var updating = false
     private lateinit var rootView: View
+    private lateinit var tabContent: LinearLayout
+    private lateinit var scrollView: ScrollView
+    private var currentTab = 0
     private val exportBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             try {
@@ -98,6 +102,7 @@ class SettingsActivity : AppCompatActivity() {
             isFillViewport = true
             clipToPadding = false
         }
+        scrollView = scroll
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(16), dp(20), dp(28))
@@ -105,18 +110,63 @@ class SettingsActivity : AppCompatActivity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        buildVpnSection(content)
-        buildDelaySection(content)
-        buildScreenSection(content)
-        buildDataSection(content)
-        buildAppearanceSection(content)
-        buildByeDpiDescription(content)
-        buildShareSection(content)
-        buildAboutSection(content)
+        val tabs = MaterialButtonToggleGroup(this).apply {
+            isSingleSelection = true
+            isSelectionRequired = true
+        }
+        val labels = listOf("Автоматизация", "Оформление", "Данные")
+        val ids = labels.map { View.generateViewId() }
+        labels.forEachIndexed { index, label ->
+            val b = MaterialButton(this).apply {
+                id = ids[index]
+                text = label
+                isAllCaps = false
+                textSize = 13f
+            }
+            tabs.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        content.addView(tabs, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(12) })
+        tabContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(tabContent)
+        tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val idx = ids.indexOf(checkedId)
+            if (idx >= 0 && idx != currentTab) {
+                currentTab = idx
+                showTab()
+            }
+        }
+        currentTab = 0
+        tabs.check(ids[0])
+        showTab()
 
         setContentView(root)
         StatusBarCard.apply(this, root)
         CardStyler.apply(this, root)
+    }
+
+    private fun showTab() {
+        if (!::tabContent.isInitialized) return
+        tabContent.removeAllViews()
+        when (currentTab) {
+            0 -> {
+                buildVpnSection(tabContent)
+                buildDelaySection(tabContent)
+                buildScreenSection(tabContent)
+                buildByeDpiDescription(tabContent)
+            }
+            1 -> buildAppearanceSection(tabContent)
+            else -> {
+                buildDataSection(tabContent)
+                buildShareSection(tabContent)
+                buildAboutSection(tabContent)
+            }
+        }
+        if (::rootView.isInitialized) CardStyler.apply(this, rootView)
+        if (::scrollView.isInitialized) scrollView.scrollTo(0, 0)
     }
 
     override fun onPause() {
@@ -329,7 +379,11 @@ class SettingsActivity : AppCompatActivity() {
             "emerald" to R.color.palette_emerald,
             "amber" to R.color.palette_amber,
             "graphite" to R.color.palette_graphite,
-        )
+        ).toMutableList().apply {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                add("dynamic" to android.R.color.system_accent1_500)
+            }
+        }
         val names = mapOf(
             "teal" to R.string.palette_teal,
             "blue" to R.string.palette_blue,
@@ -337,6 +391,7 @@ class SettingsActivity : AppCompatActivity() {
             "emerald" to R.string.palette_emerald,
             "amber" to R.string.palette_amber,
             "graphite" to R.string.palette_graphite,
+            "dynamic" to R.string.palette_dynamic,
         )
         val paletteGroup = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
         var checkedPaletteId = -1
@@ -373,7 +428,7 @@ class SettingsActivity : AppCompatActivity() {
         body.addView(transparencyLabel)
         val transparency = Slider(this).apply {
             valueFrom = 0f
-            valueTo = 90f
+            valueTo = 75f
             stepSize = 1f
             value = prefs.cardTransparency.toFloat()
         }

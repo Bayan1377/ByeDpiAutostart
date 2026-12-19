@@ -100,8 +100,8 @@ class Prefs(context: Context) {
 
     /** Прозрачность карточек в процентах: 0 — непрозрачные, 90 — почти прозрачные. */
     var cardTransparency: Int
-        get() = sp.getInt(KEY_CARD_TRANSPARENCY, 28).coerceIn(0, 90)
-        set(value) = sp.edit().putInt(KEY_CARD_TRANSPARENCY, value.coerceIn(0, 90)).apply()
+        get() = sp.getInt(KEY_CARD_TRANSPARENCY, 28).coerceIn(0, 75)
+        set(value) = sp.edit().putInt(KEY_CARD_TRANSPARENCY, value.coerceIn(0, 75)).apply()
 
     /** Палитра акцента: teal / violet / emerald / amber / graphite. */
     var palette: String

@@ -56,6 +56,7 @@ object AutomationController {
 
     @Synchronized
     fun onScreenOff() {
+        if (screenOff) return
         screenOff = true
         val app = appContext ?: return
         val p = prefs ?: return

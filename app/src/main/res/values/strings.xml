@@ -102,6 +102,7 @@
     <string name="app_update_text">Вышла версия %1$s. APK будет скачан с GitHub и проверен по SHA-256 перед установкой. Скачать и установить?</string>
     <string name="app_update_download">Скачать и установить</string>
     <string name="widget_description">Быстрое управление автозапуском VPN</string>
+    <string name="palette_dynamic">Динамические (Material You)</string>
     <string name="app_update_latest">У вас последняя версия</string>
     <string name="app_update_error">Не удалось проверить обновление</string>
 

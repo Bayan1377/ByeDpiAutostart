@@ -35,6 +35,7 @@ abstract class BaseScreenActivity : AppCompatActivity() {
             setTitleTextColor(Color.WHITE)
             setBackgroundResource(ThemeManager.headerRes(this@BaseScreenActivity))
             setNavigationIcon(R.drawable.ic_arrow_back)
+            setNavigationContentDescription("Назад")
             setNavigationOnClickListener { finish() }
         }
         rootView.addView(
@@ -56,8 +57,8 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         rootView.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(rootView)
         StatusBarCard.apply(this, rootView)
-        CardStyler.apply(this, rootView)
         onScreenReady()
+        CardStyler.apply(this, rootView)
     }
 
     override fun onResume() {

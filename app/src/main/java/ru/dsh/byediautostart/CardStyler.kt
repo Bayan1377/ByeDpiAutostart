@@ -13,7 +13,8 @@ import com.google.android.material.card.MaterialCardView
 object CardStyler {
 
     fun apply(activity: Activity, root: View) {
-        val transparency = Prefs(activity).cardTransparency
+        // Высокая прозрачность делает текст на обоях нечитаемым; ограничиваем разумным пределом.
+        val transparency = Prefs(activity).cardTransparency.coerceAtMost(75)
         val alpha = ((100 - transparency) * 255 / 100).coerceIn(0, 255)
         val base = ContextCompat.getColor(activity, R.color.card_bg)
         val color = Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base))

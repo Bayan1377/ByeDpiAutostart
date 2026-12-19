@@ -65,12 +65,19 @@ class AutomationWidgetProvider : AppWidgetProvider() {
         const val CFG_STOP = "stop"
         const val CFG_OPEN = "open"
 
-        fun actionLabel(context: Context, action: String): String = when (action) {
-            CFG_STOP -> "Стоп VPN"
+        fun shortLabel(context: Context, action: String): String = when (action) {
+            CFG_STOP -> "Стоп"
             CFG_OPEN -> "Открыть"
+            else -> "Авто"
+        }
+
+        fun wideLabel(context: Context, action: String): String = when (action) {
+            CFG_STOP -> "Остановить VPN"
+            CFG_OPEN -> "Открыть приложение"
             else -> {
-                val enabled = Prefs(context).enabled
-                if (enabled) "Авто: вкл" else "Авто: выкл"
+                if (!Prefs(context).enabled) "Автозапуск: выкл"
+                else if (AutomationState.vpnUp) "VPN активен"
+                else "Автозапуск: вкл"
             }
         }
 
@@ -132,9 +139,9 @@ class AutomationWidgetProvider : AppWidgetProvider() {
             val (wideAction, small1, small2) = config(context, widgetId)
             views.setViewVisibility(R.id.widgetSmall, if (wide) View.GONE else View.VISIBLE)
             views.setViewVisibility(R.id.widgetWide, if (wide) View.VISIBLE else View.GONE)
-            views.setTextViewText(R.id.widgetWide, actionLabel(context, wideAction))
-            views.setTextViewText(R.id.widgetSmall1, actionLabel(context, small1))
-            views.setTextViewText(R.id.widgetSmall2, actionLabel(context, small2))
+            views.setTextViewText(R.id.widgetWide, wideLabel(context, wideAction))
+            views.setTextViewText(R.id.widgetSmall1, shortLabel(context, small1))
+            views.setTextViewText(R.id.widgetSmall2, shortLabel(context, small2))
             views.setOnClickPendingIntent(R.id.widgetWide, pending(context, widgetId, 0, actionIntent(wideAction)))
             views.setOnClickPendingIntent(R.id.widgetSmall1, pending(context, widgetId, 1, actionIntent(small1)))
             views.setOnClickPendingIntent(R.id.widgetSmall2, pending(context, widgetId, 2, actionIntent(small2)))

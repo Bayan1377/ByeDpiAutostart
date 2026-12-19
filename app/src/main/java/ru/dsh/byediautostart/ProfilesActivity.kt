@@ -46,10 +46,10 @@ class ProfilesActivity : BaseScreenActivity() {
                         .putExtra(ProfileEditActivity.EXTRA_PROFILE_ID, p.id),
                 )
             }
-            val deleteBtn = button("Удалить") { confirmDelete(p) }.apply {
-                isEnabled = p.id != ProfileStore.DEFAULT_ID
+            addRow(body, chooseBtn, editBtn)
+            if (p.id != ProfileStore.DEFAULT_ID) {
+                addButton(body, "Удалить профиль") { confirmDelete(p) }
             }
-            addRow(body, chooseBtn, editBtn, deleteBtn)
         }
     }
 
