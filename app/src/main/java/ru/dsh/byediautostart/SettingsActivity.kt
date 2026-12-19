@@ -139,13 +139,18 @@ class SettingsActivity : AppCompatActivity() {
                 showTab()
             }
         }
-        currentTab = 0
-        tabs.check(ids[0])
+        currentTab = (savedInstanceState?.getInt("settings_tab", 0) ?: 0).coerceIn(0, 2)
+        tabs.check(ids[currentTab])
         showTab()
 
         setContentView(root)
         StatusBarCard.apply(this, root)
         CardStyler.apply(this, root)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("settings_tab", currentTab)
+        super.onSaveInstanceState(outState)
     }
 
     private fun showTab() {
