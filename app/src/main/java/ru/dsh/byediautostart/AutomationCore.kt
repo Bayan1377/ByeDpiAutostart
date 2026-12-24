@@ -48,6 +48,10 @@ class AutomationCore(
         return now >= deadline
     }
 
+    /** Задержка выключения для приложения, из которого вышли (а не того, что открылось). */
+    fun delayAfterLeave(perApp: Map<String, Long>, default: Long): Long =
+        perApp[lastTargetPackage] ?: default
+
     /** Есть ли вообще что отслеживать: цель на экране или тикающая пауза после ухода. */
     fun hasState(): Boolean = targetActive || stopAt != null
 

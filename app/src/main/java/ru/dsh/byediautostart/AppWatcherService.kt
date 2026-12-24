@@ -175,11 +175,15 @@ class AppWatcherService : AccessibilityService() {
         pendingForegroundRunnable = null
     }
 
-    private fun isTarget(pkg: String): Boolean =
-        pkg in Prefs(this).targetsForMode()
+    private val prefs by lazy { Prefs(this) }
+
+    private fun isTarget(pkg: String): Boolean = pkg in prefs.targetsForMode()
+
+    /** Что сверху прямо сейчас: foregroundPackage при уходе из цели отстаёт почти на секунду. */
+    fun topPackage(): String? = activeWindowPackage() ?: foregroundPackage
 
     private fun visibleTargetWindowPackage(): String? {
-        val targets = Prefs(this).targetsForMode()
+        val targets = prefs.targetsForMode()
         if (targets.isEmpty()) return null
         return try {
             windows.orEmpty().asSequence()

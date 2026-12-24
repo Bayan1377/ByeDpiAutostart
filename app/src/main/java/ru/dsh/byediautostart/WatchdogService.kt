@@ -28,8 +28,9 @@ class WatchdogService : Service() {
             checkAccessibilityBinding()
             if (needsTick) {
                 AutomationController.onTick()
-                updateNotification()
             }
+            // Сценарий мог завершиться по событию VPN между тиками — уведомление обновляем всегда.
+            updateNotification()
             // В простое не просыпаемся. Активный сценарий проверяем раз в 30 секунд;
             // блокировка экрана обрабатывается событиями сразу.
             if (needsTick) handler.postDelayed(this, TICK_MS)

@@ -1,62 +1,110 @@
 package ru.dsh.byediautostart
 
 import android.content.Intent
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 class ProfilesActivity : BaseScreenActivity() {
     override val screenTitle: String = "Профили"
+    override val navItem = R.id.nav_profiles
+    override val screenIcon = R.drawable.ic_people
     private lateinit var prefs: Prefs
 
     override fun onScreenReady() {
         prefs = Prefs(this)
-        ProfileStore.syncCurrent(this, prefs)
-        refresh()
+        saveCurrent()
     }
 
     override fun refresh() {
-        if (!::prefs.isInitialized) return
         contentView.removeAllViews()
+        val profiles = ProfileStore.load(this, prefs)
+        val (left, right) = columns()
+
+        profiles.forEach { addProfile(it, left) }
+        addButton(left, "Новый профиль") { askNewProfile() }.apply {
+            setIconResource(R.drawable.ic_add)
+            iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+            (layoutParams as ViewGroup.MarginLayoutParams).apply { topMargin = 0; bottomMargin = dp(12) }
+        }
+
+        val delay = addCard("Когда выключать VPN", right)
+        hint("После выхода из приложения, для активного профиля", delay)
+        delayChoices(delay, prefs.shutdownDelayMs) { ms ->
+            prefs.shutdownDelayMs = ms
+            saveCurrent()
+            AutomationController.reloadSettings()
+            refresh()
+        }
+
+        addRowCard(R.drawable.ic_history, "Расписание", scheduleSummary(profiles), right) {
+            startActivity(Intent(this, ScheduleActivity::class.java))
+        }
         hint(
             "Профиль хранит списки приложений, режим VPN, общую и индивидуальные задержки. " +
-                "Расписание переключает профили по дням и времени. Ручной VPN профили не трогают.",
-            contentView,
+                "Расписание переключает профили по дням и времени.",
+            right,
         )
-        addButton(contentView, "Новый профиль") { askNewProfile() }
-        ProfileStore.load(this, prefs).forEach { p ->
-            val active = p.id == prefs.activeProfileId
-            val body = addCard(if (active) "${p.name}  •  активный" else p.name)
-            val mode = when (p.vpnMode) {
-                Prefs.VPN_MODE_BYEDPI -> "ByeByeDPI"
-                Prefs.VPN_MODE_CUSTOM -> "VPN: ${p.customVpnPackage ?: "не выбран"}"
-                else -> "Авто"
-            }
-            hint(
-                "ByeDpi: ${p.targets.size}  •  VPN-список: ${p.vpnTargets.size}  •  $mode  •  " +
-                    "задержка ${formatDelay(p.shutdownDelayMs)}",
-                body,
+    }
+
+    private fun addProfile(p: AutomationProfile, parent: LinearLayout) {
+        val active = p.id == prefs.activeProfileId
+        val body = addCard(null, parent, if (active) accent else null)
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(
+            titleText(p.name).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
+            LinearLayout.LayoutParams(0, WRAP, 1f),
+        )
+        if (active) {
+            header.addView(TextView(this).apply {
+                text = "Активен"
+                textSize = 14f
+                setTextColor(accent)
+            })
+        }
+        body.addView(header)
+
+        val mode = when (p.vpnMode) {
+            Prefs.VPN_MODE_BYEDPI -> "ByeByeDPI"
+            Prefs.VPN_MODE_CUSTOM ->
+                VpnAppRegistry.find(this, p.customVpnPackage)?.label ?: "свой VPN не выбран"
+            else -> "Авто"
+        }
+        hint(
+            "Приложения: ByeByeDPI ${TargetPackages.installedCount(this, p.targets)}, VPN ${TargetPackages.installedCount(this, p.vpnTargets)}\n" +
+                "Режим: $mode\nВыключение: ${formatDelay(p.shutdownDelayMs)}",
+            body,
+        )
+
+        val edit = button("Изменить") {
+            saveCurrent()
+            startActivity(
+                Intent(this, ProfileEditActivity::class.java)
+                    .putExtra(ProfileEditActivity.EXTRA_PROFILE_ID, p.id),
             )
-            val chooseBtn = button(if (active) "Активен" else "Выбрать") {
-                if (!active) activate(p.id)
-            }.apply { isEnabled = !active }
-            val editBtn = button("Изменить") {
-                saveCurrent()
-                startActivity(
-                    Intent(this, ProfileEditActivity::class.java)
-                        .putExtra(ProfileEditActivity.EXTRA_PROFILE_ID, p.id),
-                )
-            }
-            addRow(body, chooseBtn, editBtn)
-            if (p.id != ProfileStore.DEFAULT_ID) {
-                addButton(body, "Удалить профиль") { confirmDelete(p) }
-            }
+        }
+        if (active) addRow(body, edit) else addRow(body, button("Выбрать") { activate(p.id) }, edit)
+        if (p.id != ProfileStore.DEFAULT_ID) {
+            addButton(body, "Удалить профиль") { confirmDelete(p) }
         }
     }
 
-    private fun formatDelay(ms: Long): String = when (ms) {
-        Prefs.DELAY_NEVER -> "не выключать"
-        0L -> "сразу"
-        else -> "${ms / 1000} с"
+    private fun scheduleSummary(profiles: List<AutomationProfile>): String {
+        val rules = ScheduleManager.load(this)
+        if (rules.isEmpty()) return "Правил пока нет"
+        val first = rules.first()
+        val name = profiles.firstOrNull { it.id == first.profileId }?.name ?: "профиль удалён"
+        val rule = "%02d:%02d–%02d:%02d → %s".format(
+            first.startMinute / 60, first.startMinute % 60,
+            first.endMinute / 60, first.endMinute % 60, name,
+        )
+        val more = if (rules.size > 1) " и ещё ${rules.size - 1}" else ""
+        return if (prefs.scheduleEnabled) rule + more else "Выключено. $rule$more"
     }
 
     private fun saveCurrent() {

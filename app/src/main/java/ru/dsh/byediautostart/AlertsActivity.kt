@@ -24,8 +24,7 @@ class AlertsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityAlertsBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        StatusBarCard.apply(this, binding.root)
-        binding.toolbar.setBackgroundResource(ThemeManager.headerRes(this))
+        SystemBars.apply(this, binding.root, binding.toolbar)
 
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.toolbar.inflateMenu(R.menu.alerts_menu)

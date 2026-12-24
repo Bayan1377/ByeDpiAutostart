@@ -6,50 +6,41 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 
-/** Проверяет системный VPN по событиям сети, а не постоянным перебором всех сетей. */
-class VpnMonitor(context: Context) {
+/** Состояние системного VPN; [onChange] приходит на главном потоке, когда VPN появился или пропал. */
+class VpnMonitor(context: Context, private val onChange: (() -> Unit)? = null) {
 
     private val cm = context.getSystemService(ConnectivityManager::class.java)
-    @Volatile private var vpnUp: Boolean = detect()
-    @Volatile private var listening = false
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            vpnUp = detect()
+            onChange?.invoke()
         }
 
         override fun onLost(network: Network) {
-            vpnUp = detect()
-        }
-
-        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-            vpnUp = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) || detect()
+            onChange?.invoke()
         }
     }
 
     init {
         val manager = cm
-        if (manager != null) {
+        if (manager != null && onChange != null) {
             try {
                 val request = NetworkRequest.Builder()
                     .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+                    // Builder по умолчанию требует NOT_VPN — с ним события о VPN не приходят.
+                    .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                     .build()
-                manager.registerNetworkCallback(request, callback)
-                listening = true
+                manager.registerNetworkCallback(request, callback, Handler(Looper.getMainLooper()))
             } catch (e: Exception) {
-                // На некоторых прошивках VPN-callback недоступен — остаётся разовый опрос.
-                listening = false
+                // На некоторых прошивках VPN-callback недоступен — остаётся опрос раз в 30 секунд.
             }
         }
     }
 
-    fun isVpnUp(): Boolean {
-        // Callback может не прийти для уже существующей VPN-сети на некоторых прошивках;
-        // обновляем состояние из ConnectivityManager при каждой проверке.
-        vpnUp = detect()
-        return vpnUp
-    }
+    fun isVpnUp(): Boolean = detect()
 
     /** UID приложения, которое сейчас держит VPN-сеть (Android 10+). */
     fun activeVpnUid(): Int? {

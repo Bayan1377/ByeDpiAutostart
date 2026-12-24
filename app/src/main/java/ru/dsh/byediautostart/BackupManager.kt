@@ -20,6 +20,7 @@ object BackupManager {
                 is Boolean, is Int, is Long, is Float, is Double, is String -> prefs.put(key, value)
             }
         }
+        HistoryStore.raw(context)?.let { prefs.put(HistoryStore.KEY, it) }
         val root = JSONObject()
             .put("format", FORMAT)
             .put("version", VERSION)
@@ -28,7 +29,7 @@ object BackupManager {
         val out = context.contentResolver.openOutputStream(uri)
             ?: throw IllegalStateException("Не удалось открыть файл для записи")
         out.use { it.write(root.toString(2).toByteArray(Charsets.UTF_8)) }
-        return sp.all.size
+        return prefs.length()
     }
 
     fun importFrom(context: Context, uri: Uri): Int {
@@ -51,9 +52,10 @@ object BackupManager {
                     edit.putStringSet(key, set)
                 }
                 is Boolean -> edit.putBoolean(key, value)
-                is Int -> edit.putInt(key, value)
-                is Long -> edit.putLong(key, value)
-                is Double -> edit.putLong(key, value.toLong())
+                // JSON не различает Int и Long, а getLong() на сохранённом Int роняет приложение.
+                is Number ->
+                    if (key == Prefs.KEY_CARD_TRANSPARENCY) edit.putInt(key, value.toInt())
+                    else edit.putLong(key, value.toLong())
                 is String -> edit.putString(key, value)
             }
         }

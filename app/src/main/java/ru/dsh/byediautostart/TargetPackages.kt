@@ -1,5 +1,7 @@
 package ru.dsh.byediautostart
 
+import android.content.Context
+
 /** Пакеты целевых приложений, для которых есть особые правила. */
 object TargetPackages {
 
@@ -11,6 +13,20 @@ object TargetPackages {
     )
 
     fun isTelegram(pkg: String): Boolean = pkg in TELEGRAM
+
+    /** Установлен ли пакет на устройстве (для честных счётчиков без невидимых вариантов). */
+    fun isInstalled(context: Context, pkg: String): Boolean = try {
+        context.packageManager.getApplicationInfo(pkg, 0)
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    fun installed(context: Context, packages: Set<String>): Set<String> =
+        packages.filterTo(linkedSetOf()) { isInstalled(context, it) }
+
+    fun installedCount(context: Context, packages: Set<String>): Int =
+        packages.count { isInstalled(context, it) }
 
     /**
      * Браузеры не могут быть целями: открытие браузера должно выключать VPN,

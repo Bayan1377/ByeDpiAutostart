@@ -1,6 +1,7 @@
 package ru.dsh.byediautostart
 
 import android.content.Context
+import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -14,10 +15,26 @@ data class HistoryEvent(
 
 /** Локальная история вкл/выкл VPN, последние 500 событий. */
 object HistoryStore {
-    private const val KEY = "history_json"
+    const val KEY = "history_json"
     private const val MAX = 500
-    private const val PREFS = "byedpi_autostart"
+    private const val PREFS = "history"
+    private const val SETTINGS_PREFS = "byedpi_autostart"
     private val lock = Any()
+
+    /**
+     * История лежит отдельно, чтобы не переписывать её при каждой смене настройки.
+     * Из файла настроек её переносим: там она у версий до 2.9 и после импорта копии.
+     */
+    private fun sp(context: Context): SharedPreferences = synchronized(lock) {
+        val own = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val settings = context.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
+        settings.getString(KEY, null)?.let { old ->
+            if (own.edit().putString(KEY, old).commit()) settings.edit().remove(KEY).apply()
+        }
+        own
+    }
+
+    fun raw(context: Context): String? = sp(context).getString(KEY, null)
 
     fun record(
         context: Context,
@@ -47,7 +64,7 @@ object HistoryStore {
     fun all(context: Context): List<HistoryEvent> {
         val app = context.applicationContext
         return try {
-            val raw = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+            val raw = raw(app)
             if (raw.isNullOrBlank()) return emptyList()
             val arr = JSONArray(raw)
             val list = mutableListOf<HistoryEvent>()
@@ -79,14 +96,12 @@ object HistoryStore {
                     .put("profileName", e.profileName ?: JSONObject.NULL),
             )
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, arr.toString()).apply()
+        sp(context).edit().putString(KEY, arr.toString()).apply()
     }
 
     fun clear(context: Context) {
         synchronized(lock) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().remove(KEY).apply()
+            sp(context).edit().remove(KEY).apply()
         }
     }
 }

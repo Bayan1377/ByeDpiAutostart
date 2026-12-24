@@ -4,20 +4,10 @@
     <string name="accessibility_label">ByeDPI Автозапуск</string>
     <string name="accessibility_description">Следит, какое приложение открыто, чтобы включать и выключать ByeByeDPI. Содержимое экрана не читается.</string>
 
-    <string name="state_title">Состояние</string>
-    <string name="vpn_state_unknown">VPN: неизвестно</string>
-    <string name="vpn_state_on">VPN: подключён</string>
-    <string name="vpn_state_off">VPN: выключен</string>
     <string name="vpn_short_on">включён</string>
     <string name="vpn_short_off">выключен</string>
-    <string name="target_state_none">Целевое приложение: нет</string>
-    <string name="target_state_active">Целевое приложение: %1$s</string>
-    <string name="service_state_running">Служба автоматизации: работает</string>
-    <string name="service_state_idle">Служба автоматизации: спит</string>
 
     <string name="automation_title">Автоматизация</string>
-    <string name="automation_summary_off">Выключена. Включите после выдачи разрешений.</string>
-    <string name="automation_summary_on">Включена. Список: %1$d прил.</string>
 
     <string name="permissions_title">Разрешения</string>
     <string name="accessibility_ok">Специальные возможности: включены</string>
@@ -33,9 +23,6 @@
     <string name="permission_battery_why">Без отключения экономии система может остановить автоматизацию.</string>
     <string name="permission_byedpi_why">Без ByeByeDPI нечего включать для обхода DPI.</string>
 
-    <string name="btn_accessibility">Открыть</string>
-    <string name="btn_overlay">Разрешить</string>
-    <string name="btn_battery">Отключить</string>
     <string name="btn_byedpi">Открыть</string>
     <string name="btn_install">Установить</string>
 
@@ -46,7 +33,7 @@
     <string name="pick_apps_hint">Поиск по названию</string>
     <string name="pick_apps_empty">Ничего не найдено</string>
 
-    <string name="hint_body">1. Выдайте разрешения из списка выше.\n2. Откройте ByeByeDPI один раз и разрешите VPN — иначе система не даст его запустить.\n3. Включите автоматизацию и отметьте приложения в нужном списке: «Приложения ByeByeDPI» или «Приложения через VPN».\n\nЕсли у ByeByeDPI включён «Always-on VPN», выключите его: иначе система поднимет VPN обратно после остановки.</string>
+    <string name="hint_body">1. Выдайте разрешения на главном экране.\n2. Откройте ByeByeDPI один раз и разрешите VPN — иначе система не даст его запустить.\n3. Включите автоматизацию и отметьте приложения в нужном списке: «Приложения ByeByeDPI» или «Приложения через VPN».\n\nЕсли у ByeByeDPI включён «Always-on VPN», выключите его: иначе система поднимет VPN обратно после остановки.</string>
 
     <string name="action_app_update">Обновление</string>
     <string name="action_theme">Сменить тему</string>
@@ -54,21 +41,15 @@
     <string name="action_light_theme">Светлая тема</string>
     <string name="action_settings">Настройки</string>
     <string name="settings_title">Настройки</string>
-    <string name="settings_vpn_title">VPN для автоматизации</string>
-    <string name="settings_vpn_none">Не выбран (кнопка «+» на главном экране)</string>
+    <string name="settings_vpn_title">Свой VPN</string>
+    <string name="settings_vpn_none">Не выбран</string>
     <string name="settings_vpn_not_installed">%1$s — не установлено</string>
     <string name="settings_vpn_download_hint">Нажмите на неустановленный VPN, чтобы открыть страницу загрузки.</string>
     <string name="settings_vpn_download_message">Приложение не установлено. Открыть страницу загрузки?</string>
     <string name="settings_vpn_download">Скачать</string>
     <string name="settings_vpn_download_failed">Не удалось открыть страницу загрузки</string>
-    <string name="settings_delay_title">Когда выключать VPN</string>
-    <string name="settings_delay_15">Через 15 секунд (по умолчанию)</string>
-    <string name="settings_delay_10">Через 10 секунд</string>
-    <string name="settings_delay_5">Через 5 секунд</string>
-    <string name="settings_delay_now">Сразу</string>
     <string name="settings_screen_title">Экран погас, а приложение ещё открыто</string>
     <string name="settings_screen_keep">Оставить VPN включённым</string>
-    <string name="settings_screen_off">Выключать VPN сразу при блокировке или сне</string>
     <string name="settings_appearance_title">Оформление</string>
     <string name="settings_wallpaper">Обои телефона фоном приложения</string>
     <string name="settings_wallpaper_permission">Разрешите приложению доступ ко всем файлам — только так Android 13+ отдаёт настоящие обои. После разрешения включите переключатель ещё раз.</string>
@@ -82,8 +63,6 @@
     <string name="palette_amber">Янтарь</string>
     <string name="palette_graphite">Графит</string>
     <string name="settings_share_title">Поделиться</string>
-    <string name="settings_share_button">Поделиться</string>
-    <string name="settings_about_title">О приложении</string>
     <string name="settings_about_version">Версия %1$s</string>
     <string name="update_checking_title">Проверяем обновления</string>
     <string name="update_checking_text">Смотрим последний релиз ByeByeDPI на GitHub…</string>
@@ -133,16 +112,13 @@
     <string name="alerts_title">Уведомления</string>
     <string name="alerts_none">Пока всё спокойно</string>
     <string name="alerts_new">Новых: %1$d</string>
-    <string name="alerts_open">Открыть</string>
     <string name="alerts_empty">История уведомлений пуста</string>
     <string name="alerts_clear">Очистить</string>
     <string name="vpn_choice_title">VPN для автоматизации</string>
     <string name="vpn_choice_auto">Авто</string>
-    <string name="vpn_choice_byedpi">ByeDpi</string>
-    <string name="vpn_choice_custom">VPN</string>
-    <string name="vpn_choice_plus">+</string>
-    <string name="vpn_choice_hint_none">VPN не выбран — нажмите «+», чтобы выбрать</string>
-    <string name="vpn_choice_hint_auto">Telegram — «Призрак», остальные — ByeByeDPI</string>
+    <string name="vpn_choice_byedpi">ByeByeDPI</string>
+    <string name="vpn_choice_custom">Свой</string>
+    <string name="vpn_choice_hint_none">VPN не выбран — нажмите «Свой», чтобы выбрать</string>
     <string name="vpn_choice_auto_telegram">Telegram — «Призрак»</string>
     <string name="vpn_choice_auto_custom">%1$d прил. — %2$s</string>
     <string name="vpn_choice_auto_rest">остальные — ByeByeDPI</string>
@@ -182,4 +158,8 @@
 
     <string name="toast_settings_missing">Не удалось открыть настройки Android</string>
     <string name="toast_byedpi_opened">Откройте ByeByeDPI и разрешите VPN</string>
+    <string name="nav_home">Главная</string>
+    <string name="nav_profiles">Профили</string>
+    <string name="nav_history">История</string>
+    <string name="btn_fix">Исправить</string>
 </resources>

@@ -40,6 +40,7 @@ class ProfileEditActivity : BaseScreenActivity() {
         contentView.removeAllViews()
         contentView.addView(EditText(this).apply {
             hint = "Название профиля"
+            setTextColor(color(R.color.text_primary))
             setText(p.name)
             setSingleLine(true)
             addTextChangedListener(object : TextWatcher {
@@ -55,10 +56,10 @@ class ProfileEditActivity : BaseScreenActivity() {
         val lists = addCard("Списки приложений")
         addRow(
             lists,
-            button("ByeDpi: ${p.targets.size}") { openPicker(p.id, false) },
-            button("VPN: ${p.vpnTargets.size}") { openPicker(p.id, true) },
+        button("ByeByeDPI: ${TargetPackages.installedCount(this, p.targets)}") { openPicker(p.id, false) },
+        button("VPN: ${TargetPackages.installedCount(this, p.vpnTargets)}") { openPicker(p.id, true) },
         )
-        hint("ByeDpi — приложения, для которых запускается ByeByeDPI. VPN — приложения, для которых запускается выбранный VPN (Призрак, INCY, Happ). В режиме «Авто» используются оба списка.", lists)
+        hint("ByeByeDPI — приложения, для которых запускается ByeByeDPI. VPN — приложения, для которых запускается выбранный VPN (Призрак, INCY, Happ). В режиме «Авто» используются оба списка.", lists)
 
         val vpnCard = addCard("Режим VPN")
         val group = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
@@ -89,24 +90,12 @@ class ProfileEditActivity : BaseScreenActivity() {
         selecting = false
 
         val delayCard = addCard("Общая задержка после выхода")
-        val dGroup = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
-        val delays = listOf(15_000L to "15 секунд", 10_000L to "10 секунд", 5_000L to "5 секунд", 0L to "Сразу")
-        delays.forEach { (ms, label) ->
-            val rb = RadioButton(this).apply {
-                id = View.generateViewId()
-                text = label
-                tag = ms
-                isChecked = p.shutdownDelayMs == ms
-                buttonTintList = ColorStateList.valueOf(ThemeManager.accentColor(this@ProfileEditActivity))
-                setOnClickListener {
-                    p.shutdownDelayMs = ms
-                    changed = true
-                    save(reloadFull = false)
-                }
-            }
-            dGroup.addView(rb)
+        delayChoices(delayCard, p.shutdownDelayMs) { ms ->
+            p.shutdownDelayMs = ms
+            changed = true
+            save(reloadFull = false)
+            refresh()
         }
-        delayCard.addView(dGroup)
         hint("Блокировка экрана всегда выключает VPN сразу — эта задержка только после выхода из приложения.", delayCard)
 
         val perCard = addCard("Индивидуальные задержки")
@@ -142,23 +131,10 @@ class ProfileEditActivity : BaseScreenActivity() {
         startActivity(i)
     }
 
-    private fun appLabel(pkg: String): String = try {
-        val info = packageManager.getApplicationInfo(pkg, 0)
-        packageManager.getApplicationLabel(info).toString()
-    } catch (e: Exception) {
-        pkg
-    }
-
     private fun delayLabel(p: AutomationProfile, delay: Long?): String = when {
         delay == null -> "Как общая (${formatDelay(p.shutdownDelayMs)})"
         delay == Prefs.DELAY_NEVER -> "Не выключать"
         else -> formatDelay(delay)
-    }
-
-    private fun formatDelay(ms: Long): String = when (ms) {
-        Prefs.DELAY_NEVER -> "не выключать"
-        0L -> "сразу"
-        else -> "${ms / 1000} с"
     }
 
     private fun chooseDelay(p: AutomationProfile, pkg: String) {

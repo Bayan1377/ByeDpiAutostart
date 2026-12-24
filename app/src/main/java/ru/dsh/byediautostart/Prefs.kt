@@ -37,8 +37,13 @@ class Prefs(context: Context) {
 
     /** Светлая (false) или тёмная (true) тема MagicOS 11. */
     var darkTheme: Boolean
-        get() = sp.getBoolean(KEY_DARK_THEME, false)
+        get() = sp.getBoolean(KEY_DARK_THEME, true)
         set(value) = sp.edit().putBoolean(KEY_DARK_THEME, value).apply()
+
+    /** Оформление: classic — текущий вид, neon — космический неон по референсу. */
+    var themeStyle: String
+        get() = sp.getString(KEY_THEME_STYLE, "classic")?.takeIf { it == "neon" || it == "classic" } ?: "classic"
+        set(value) = sp.edit().putString(KEY_THEME_STYLE, if (value == "neon") "neon" else "classic").apply()
 
     /** Выбор VPN: auto / byedpi / custom. */
     var vpnMode: String
@@ -194,7 +199,8 @@ class Prefs(context: Context) {
         private const val KEY_TARGETS = "targets"
         private const val KEY_VPN_TARGETS = "vpn_targets"
         private const val KEY_BYE_DPI_PACKAGE = "byedpi_package"
-        private const val KEY_DARK_THEME = "dark_theme"
+    private const val KEY_DARK_THEME = "dark_theme"
+    private const val KEY_THEME_STYLE = "theme_style"
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
         private const val KEY_LAST_BYE_DPI_PROMPT = "last_byedpi_prompt"
         private const val KEY_LATEST_VERSION = "latest_version"
@@ -210,7 +216,8 @@ class Prefs(context: Context) {
         private const val KEY_ACTIVE_PROFILE_ID = "active_profile_id"
         private const val KEY_A11Y_PROMPT_VERSION = "a11y_prompt_version"
         private const val KEY_WALLPAPER = "wallpaper_background"
-        private const val KEY_CARD_TRANSPARENCY = "card_transparency"
+        /** Единственная настройка типа Int; остальные числа — Long (см. BackupManager). */
+        const val KEY_CARD_TRANSPARENCY = "card_transparency"
         private const val KEY_PALETTE = "palette"
         const val DEFAULT_GITHUB_APK_URL =
             "https://github.com/Bayan1377/ByeDpiAutostart/releases/latest/download/ByeDpiAutostart.apk"

@@ -46,6 +46,11 @@ object AutomationController {
         if (needsTick()) onTick()
     }
 
+    /** VPN появился или пропал — не ждём 30-секундного тика. */
+    private val vpnChangedRunnable = Runnable {
+        if (needsTick()) onTick()
+    }
+
     @Synchronized
     fun reloadSettings() {
         rebuild()
@@ -141,7 +146,11 @@ object AutomationController {
         val app = context.applicationContext
         appContext = app
         prefs = Prefs(app)
-        vpn = VpnMonitor(app)
+        vpn = VpnMonitor(app) {
+            // Пауза: при смене сети VPN-приложение само переподнимает туннель.
+            mainHandler.removeCallbacks(vpnChangedRunnable)
+            mainHandler.postDelayed(vpnChangedRunnable, 2_000L)
+        }
         neutral = buildNeutralPackages(app)
         if (AppWatcherService.isEnabled(app)) {
             HealthMonitor.onAccessibilityConnected(app)
@@ -245,7 +254,7 @@ object AutomationController {
 
             AutomationCore.Foreground.LEFT_TARGET -> {
                 AutomationState.targetPackage = null
-                val delay = p.perAppDelays[pkg] ?: p.shutdownDelayMs
+                val delay = c.delayAfterLeave(p.perAppDelays, p.shutdownDelayMs)
                 if (delay == Prefs.DELAY_NEVER) {
                     c.markStopped()
                     mainHandler.removeCallbacks(stopDeadlineRunnable)
@@ -253,7 +262,7 @@ object AutomationController {
                         app,
                         "keep",
                         "Выход из приложения: VPN оставлен включённым",
-                        pkg,
+                        target,
                         ProfileStore.activeName(app, p),
                     )
                 } else if (delay == 0L && activeProvider != Provider.NONE) {
@@ -262,7 +271,7 @@ object AutomationController {
                         app,
                         "stop",
                         "Выход из приложения",
-                        pkg,
+                        target,
                         ProfileStore.activeName(app, p),
                     )
                     activeProvider = Provider.NONE
@@ -402,7 +411,8 @@ object AutomationController {
             Provider.PRIZRAK -> PrizrakClient.stop(app)
             Provider.INCY -> IncyClient.stop(app)
             Provider.HAPP -> HappClient.stop(app)
-            Provider.HAPP_PLUS -> HappPlusClient.stop(app)
+            // У Happ Plus одна кнопка вкл/выкл: «стоп» при выключенном VPN включил бы его.
+            Provider.HAPP_PLUS -> if (vpn?.isVpnUp() == true) HappPlusClient.stop(app)
             Provider.NONE -> Unit
         }
     }
@@ -450,8 +460,9 @@ object AutomationController {
     private val dismissPrizrak = object : Runnable {
         override fun run() {
             if (activeProvider != Provider.PRIZRAK || core?.targetActive != true) return
-            if (lastForegroundPackage != PrizrakClient.PACKAGE) return
-            AppWatcherService.instance?.performBack()
+            // Экран Призрака может появиться не сразу, поэтому проверяем несколько раз.
+            val watcher = AppWatcherService.instance
+            if (watcher?.topPackage() == PrizrakClient.PACKAGE) watcher.performBack()
             if (prizrakBackAttempts++ < 2) {
                 mainHandler.postDelayed(this, 900L)
             }
@@ -515,15 +526,19 @@ object AutomationController {
             return
         }
 
-        if (!up) {
+        // stopAttempts > 0 — «стоп» уже отправлен и записан, осталось дождаться выключения.
+        if (stopAttempts == 0) {
             HistoryStore.record(
                 app,
                 "stop",
-                "VPN уже был выключен",
+                if (up) "Выход из приложения" else "VPN уже был выключен",
                 c.lastTargetPackage,
                 ProfileStore.activeName(app, p),
             )
-            stopProvider(activeProvider)
+        }
+        if (!up) {
+            // VPN мог ещё только подниматься, поэтому один «стоп» всё же отправляем.
+            if (stopAttempts == 0) stopProvider(activeProvider)
             activeProvider = Provider.NONE
             finishCycle(c)
             return

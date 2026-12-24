@@ -26,8 +26,7 @@ class AppPickerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityAppPickerBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        StatusBarCard.apply(this, binding.root)
-        binding.toolbar.setBackgroundResource(ThemeManager.headerRes(this))
+        SystemBars.apply(this, binding.root, binding.toolbar)
 
         prefs = Prefs(this)
         val profileId = intent.getStringExtra(EXTRA_PROFILE_ID)

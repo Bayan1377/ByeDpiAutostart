@@ -182,8 +182,9 @@ object HealthMonitor {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val network = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(network) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        // VALIDATED не требуем: при блокировке проверочного сервера Google его нет,
+        // а VPN нужен как раз тогда.
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     private enum class Probe { OK, FAIL, NO_VPN }

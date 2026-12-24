@@ -9,18 +9,16 @@
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
-        android:layout_marginHorizontal="12dp"
-        android:layout_marginTop="8dp"
+        android:layout_height="60dp"
         android:background="@drawable/bg_header"
         android:elevation="0dp"
         android:paddingStart="8dp"
         android:paddingEnd="8dp"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:navigationIconTint="@color/white"
+        app:navigationIconTint="@color/text_primary"
         app:title="@string/pick_apps_title"
         app:titleTextAppearance="@style/TextAppearance.ByeDpi.Toolbar"
-        app:titleTextColor="@color/white" />
+        app:titleTextColor="@color/text_primary" />
 
     <EditText
         android:id="@+id/etSearch"

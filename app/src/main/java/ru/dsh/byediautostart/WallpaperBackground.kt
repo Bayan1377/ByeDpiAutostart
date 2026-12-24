@@ -22,6 +22,11 @@ object WallpaperBackground {
 
     fun apply(activity: Activity, root: View) {
         val prefs = Prefs(activity)
+        if (prefs.themeStyle == "neon") {
+            // Новая неоновая тема: космический фон рисуется кодом, обои не используются.
+            root.background = CosmicBackgroundDrawable()
+            return
+        }
         if (!prefs.wallpaperBackground || !isAvailable()) {
             root.setBackgroundResource(R.drawable.bg_screen)
             return
@@ -32,11 +37,9 @@ object WallpaperBackground {
                 root.setBackgroundResource(R.drawable.bg_screen)
                 return
             }
-            // Чем прозрачнее карточки, тем плотнее подложка — текст остаётся читаемым.
-            val extra = (prefs.cardTransparency * 1.4).toInt()
             val scrim = ColorDrawable(
-                if (prefs.darkTheme) Color.argb((80 + extra).coerceAtMost(190), 0, 0, 0)
-                else Color.argb((50 + extra).coerceAtMost(170), 255, 255, 255),
+                if (prefs.darkTheme) Color.argb(110, 0, 0, 0)
+                else Color.argb(70, 255, 255, 255),
             )
             root.background = LayerDrawable(arrayOf(wallpaper, scrim))
         } catch (e: Exception) {

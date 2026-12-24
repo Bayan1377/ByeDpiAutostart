@@ -127,4 +127,13 @@ class AutomationCoreTest {
         c.markStopped()
         assertFalse(c.hasState())
     }
+
+    @Test
+    fun `индивидуальная задержка берётся у закрытого приложения`() {
+        val c = core()
+        c.onForeground(youtube, 0)
+        c.onForeground(launcher, 1_000)
+        assertEquals(-1L, c.delayAfterLeave(mapOf(youtube to -1L, launcher to 0L), 15_000L))
+        assertEquals(15_000L, c.delayAfterLeave(mapOf(instagram to 5_000L), 15_000L))
+    }
 }
