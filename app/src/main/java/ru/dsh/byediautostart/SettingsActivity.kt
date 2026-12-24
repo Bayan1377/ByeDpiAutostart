@@ -56,6 +56,9 @@ class SettingsActivity : BaseScreenActivity() {
         buildScreenSection(left)
         buildVpnSection(left)
         buildDataSection(left)
+        // «Как начать» всегда доступна в настройках, независимо от состояния автоматизации и разрешений.
+        val howTo = addCard("Как начать", right)
+        hint(getString(R.string.hint_body), howTo)
         buildAppearanceSection(right)
         addRowCard(
             R.drawable.ic_refresh,
