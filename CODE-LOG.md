@@ -1666,6 +1666,19 @@ ChecksumTest, ScheduleTest, VersionComparatorTest + byedpi-cert.der.
 - в UI только круг «Автоматизация включена / Служба спит · 4 прил.», отдельной карточки «Автоматизация» нет (`neon-314.png`);
 - тап по кругу → «Автоматизация выключена / Нажмите, чтобы включить» (`neon-314off.png`); повторный тап → снова «Автоматизация включена / Служба спит · 4 прил.»; автоматизация оставлена включённой.
 
+## 2026-12-24 — проверка и публикация 3.1.4 на GitHub
+
+**Проверено перед публикацией.**
+- Модульные тесты: 25/25 (AutomationCore 12, ByeDpiSignature 3, Checksum 2, Schedule 4, VersionComparator 4), 0 ошибок/падений.
+- APK: `aapt2 dump badging` — `ru.dsh.byediautostart`, versionCode 78, versionName 3.1.4, minSdk 26, targetSdk 36; разрешения без `RECORD_AUDIO` (голосовых функций нет). `apksigner verify --print-certs` — V2, сертификат CN=ByeDPI Autostart…, SHA-256 `f8694c1c02d2b7138508248c47de9a0e56db766e9e60dc14846b9ca0119d8231` (тот же, что у 2.8).
+- Телефон HONOR (ADB `A3SD026522010843`): процесс жив, topResumedActivity MainActivity; пройдены экраны Профили, История, Настройки, Главная — без FATAL EXCEPTION в logcat. В настройках есть выбор «Классическая — текущий вид» / «Неон — космический…»; строк «Цвет акцента» и «Прозрачность карточек» нет.
+- Круг в неоне: тап выключает/включает автоматизацию, подписи меняются; после `am force-stop` и повторного запуска сохраняются тема Неон, автоматизация включена, «Служба работает · 4 прил.».
+
+**GitHub-репозиторий `Bayan1377/ByeDpiAutostart`.**
+- Рабочая копия `A:\Для программ\ByeDpiAutostart-github\ByeDpiAutostart` синхронизирована с новым исходником `ByeDpiAutostart-3.0` (app/src/main, app/src/test, build-конфиги, README, CODE-LOG, docs); без keystore/локальных путей/сборок/скриншотов вне docs.
+- Коммит `3d3eac973ce02398a8fe03fcc521266b20dafe7f` «Версия 3.1.4: два оформления — классическое и неоновое» отправлен в `main` (поверх 2.8 `7b7fa5e`).
+- Тег и релиз `v3.1.4` (Latest): https://github.com/Bayan1377/ByeDpiAutostart/releases/tag/v3.1.4, заголовок «ByeDpiAutostart 3.1.4». Ассет `ByeDpiAutostart.apk` — 2 175 423 байт, SHA-256 `26D840C23F7AC6446F9C4F2EE7AC47E04AA366C26404A96B08743F95DD72B8E1`; скачан обратно с релиза и сверен по размеру/хэшу. Ссылка `releases/latest/download/ByeDpiAutostart.apk` отвечает 200, длина 2 175 423.
+
 **Проверки 3.0.6.** `testDebugUnitTest` — 25/25; `assembleRelease` — успешно. APK 3.0.6 2 200 411 байт; после исправления конфликта имён (`isActive` уже генерирует setActive, обёртку убрали) код Gemini собран и установлен на HONOR. Рендер: 5 волнистых лент, частицы, орбиты, геометрическая сетка; анимация работает. На скриншоте под лентой был виден непрозрачный квадрат фона #0A1122.
 
 **Исправление 3.0.7.** В `MainActivity.addRing` для `NeonRibbonView` выставлен `backgroundColorInt = Color.TRANSPARENT`, чтобы фон приложения просвечивал сквозь View и не было тёмного квадрата. Версия **3.0.7**, versionCode 72.
