@@ -39,6 +39,9 @@ object AutomationController {
     private var pendingStart = false
     private var switchDeadline = 0L
     private var switchFromUp = false
+    /** Наш прежний VPN, который ещё не погас. Пока он подключается, «стоп» теряется — повторяем. */
+    private var abandonedProvider = Provider.NONE
+    private var abandonedStopAt = 0L
     private var lastForegroundPackage: String? = null
     private var prizrakBackAttempts = 0
     private var screenOff = false
@@ -324,13 +327,16 @@ object AutomationController {
 
         switchFromUp = vpn?.isVpnUp() == true
         val wait = when {
-            switchFromUp -> 5_000L
-            // Старый VPN ещё только поднимался: признака «погас» не будет, ждём вслепую.
-            activeProvider != Provider.NONE -> 1_500L
+            switchFromUp -> 8_000L
+            // Старый VPN ещё только поднимался: признака «погас» не будет. INCY встаёт около 2 с.
+            activeProvider != Provider.NONE || abandonedProvider != Provider.NONE -> 3_000L
             else -> 0L
         }
         switchDeadline = SystemClock.elapsedRealtime() + wait
-        stopProvider(activeProvider)
+        val previous = if (activeProvider != Provider.NONE) activeProvider else abandonedProvider
+        stopProvider(previous)
+        abandonedProvider = previous
+        abandonedStopAt = SystemClock.elapsedRealtime()
         activeProvider = Provider.NONE
         pendingStart = true
         mainHandler.removeCallbacks(providerStarter)
@@ -342,11 +348,35 @@ object AutomationController {
     private val providerStarter = object : Runnable {
         override fun run() {
             val now = SystemClock.elapsedRealtime()
-            if (AutomationCore.mustWaitForSwitch(now, switchDeadline, switchFromUp, vpn?.isVpnUp() == true)) {
+            val up = vpn?.isVpnUp() == true
+            if (up && abandonedProvider != Provider.NONE && abandonedProvider == desiredProvider) {
+                // Передумали обратно: нужный VPN уже работает. Если погаснет от прежнего «стоп», onTick поднимет.
+                activeProvider = abandonedProvider
+                abandonedProvider = Provider.NONE
+                pendingStart = false
+                return
+            }
+            if (up && abandonedProvider != Provider.NONE) {
+                if (!switchFromUp) {
+                    switchFromUp = true
+                    switchDeadline = now + 8_000L
+                    abandonedStopAt = 0L
+                }
+                // У Happ Plus одна кнопка вкл/выкл: повтор включил бы его обратно.
+                val repeatable = abandonedProvider != Provider.HAPP_PLUS || abandonedStopAt == 0L
+                if (repeatable && now - abandonedStopAt >= 1_000L) {
+                    abandonedStopAt = now
+                    stopProvider(abandonedProvider)
+                }
+            }
+            if (AutomationCore.mustWaitForSwitch(now, switchDeadline, switchFromUp, up)) {
                 mainHandler.postDelayed(this, 100L)
                 return
             }
+            // Так и не погас: он по-прежнему наш, иначе после выхода его никто не выключит.
+            if (up) activeProvider = abandonedProvider
             pendingStart = false
+            abandonedProvider = Provider.NONE
             if (core?.targetActive == true) startActiveIfDue()
         }
     }

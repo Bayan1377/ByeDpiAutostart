@@ -131,13 +131,17 @@ class AppWatcherService : AccessibilityService() {
 
     private fun deliverForeground(pkg: String, allowVisibleTarget: Boolean) {
         val effective = if (isTarget(pkg)) {
-            pkg
+            // Закрываемое приложение присылает событие и после перехода в другую цель.
+            // Активна другая — не переключаемся, итог подведёт проверка ниже.
+            foregroundPackage?.takeIf { it != pkg && it == activeWindowPackage() && isTarget(it) } ?: pkg
         } else if (allowVisibleTarget) {
             visibleTargetWindowPackage() ?: pkg
         } else {
             pkg
         }
-        if (isTarget(effective)) cancelPendingForeground()
+        // Во время анимации список окон отстаёт, а событие о её конце может не прийти.
+        // Поэтому после каждого события сами дожидаемся, пока окна успокоятся.
+        if (isTarget(effective) && pendingForegroundRunnable == null) scheduleLeaveConfirmation(pkg)
         if (effective == foregroundPackage) return
         if (!isTarget(effective) && foregroundPackage?.let { isTarget(it) } == true) {
             // Не выключаем VPN сразу: Honor может прислать событие рабочего стола
@@ -145,32 +149,48 @@ class AppWatcherService : AccessibilityService() {
             if (pendingForegroundRunnable == null) scheduleLeaveConfirmation(effective)
             return
         }
-        cancelPendingForeground()
+        if (!isTarget(effective)) cancelPendingForeground()
         foregroundPackage = effective
         AutomationController.onForeground(effective)
     }
 
     private fun scheduleLeaveConfirmation(pkg: String) {
         cancelPendingForeground()
-        var attempts = 0
+        val check = LeaveCheck()
         val runnable = object : Runnable {
             override fun run() {
                 pendingForegroundRunnable = null
-                if (visibleTargetWindowPackage() != null) return
-                attempts++
-                if (attempts < WINDOW_CONFIRM_ATTEMPTS) {
+                val active = activeWindowPackage()
+                when (check.next(visibleTargetWindowPackage() != null, active != null && isTarget(active))) {
+                    LeaveCheck.Result.STAYED -> {
+                        // Остались в цели, но, возможно, уже в другой: Telegram → YouTube.
+                        if (active != null && active != foregroundPackage) {
+                            foregroundPackage = active
+                            AutomationController.onForeground(active)
+                        }
+                        return
+                    }
+                    LeaveCheck.Result.WAIT -> {
+                        pendingForegroundRunnable = this
+                        handler.postDelayed(this, check.delayMs)
+                        return
+                    }
+                    LeaveCheck.Result.LEFT -> Unit
+                }
+                if (active == null && isTarget(pkg)) {
+                    // Цель не видна, но что открыто, система не говорит: не гадаем, ждём.
                     pendingForegroundRunnable = this
-                    handler.postDelayed(this, WINDOW_CONFIRM_DELAY_MS)
+                    handler.postDelayed(this, 2_000L)
                     return
                 }
-                val finalPkg = activeWindowPackage() ?: pkg
+                val finalPkg = active ?: pkg
                 if (finalPkg == foregroundPackage) return
                 foregroundPackage = finalPkg
                 AutomationController.onForeground(finalPkg)
             }
         }
         pendingForegroundRunnable = runnable
-        handler.postDelayed(runnable, WINDOW_CONFIRM_DELAY_MS)
+        handler.postDelayed(runnable, check.delayMs)
     }
 
     private fun cancelPendingForeground() {
@@ -185,11 +205,12 @@ class AppWatcherService : AccessibilityService() {
     /** Что сверху прямо сейчас: foregroundPackage при уходе из цели отстаёт почти на секунду. */
     fun topPackage(): String? = activeWindowPackage() ?: foregroundPackage
 
+    /** Видимая цель. Текущая важнее: окно закрываемого приложения ещё видно, но это не возврат в него. */
     private fun visibleTargetWindowPackage(): String? {
         val targets = prefs.targetsForMode()
         if (targets.isEmpty()) return null
         return try {
-            windows.orEmpty().asSequence()
+            val visible = windows.orEmpty()
                 .mapNotNull { w ->
                     try {
                         w.root?.packageName?.toString()
@@ -197,7 +218,8 @@ class AppWatcherService : AccessibilityService() {
                         null
                     }
                 }
-                .firstOrNull { it in targets }
+                .filter { it in targets }
+            foregroundPackage?.takeIf { it in visible } ?: visible.firstOrNull()
         } catch (e: Exception) {
             null
         }
@@ -263,8 +285,5 @@ class AppWatcherService : AccessibilityService() {
 
         /** Служба действительно подключена, а не только записана в настройках. */
         fun isOperational(context: Context): Boolean = isEnabled(context) && instance != null
-
-        private const val WINDOW_CONFIRM_DELAY_MS = 300L
-        private const val WINDOW_CONFIRM_ATTEMPTS = 3
     }
 }
