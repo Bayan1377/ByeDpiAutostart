@@ -2,6 +2,7 @@ package ru.dsh.byediautostart
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
@@ -10,8 +11,10 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.SweepGradient
+import android.os.PowerManager
 import android.util.AttributeSet
 import android.view.View
+import android.view.animation.AnimationUtils
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import kotlin.math.PI
@@ -68,6 +71,7 @@ class NeonRibbonView @JvmOverloads constructor(
     var ribbonThicknessScale: Float = 1.0f
         set(value) {
             field = value.coerceIn(0.3f, 2.5f)
+            dropMasks()
             invalidate()
         }
 
@@ -75,6 +79,7 @@ class NeonRibbonView @JvmOverloads constructor(
     var glowBrightness: Float = 1.0f
         set(value) {
             field = value.coerceIn(0.1f, 1.5f)
+            dropMasks()
             invalidate()
         }
 
@@ -137,10 +142,6 @@ class NeonRibbonView @JvmOverloads constructor(
         val isCyan: Boolean
     )
 
-    private data class GeoVertex(
-        val angle: Float,
-        val radiusFactor: Float
-    )
 
     private var cx: Float = 0f
     private var cy: Float = 0f
@@ -152,10 +153,14 @@ class NeonRibbonView @JvmOverloads constructor(
     private val ribbons = ArrayList<RibbonSpec>()
     private val stardust = ArrayList<StardustParticle>()
     private val flares = ArrayList<StarFlare>()
-    private val geoVertices = ArrayList<GeoVertex>()
 
     private val ribbonPath = Path()
     private val shaderMatrix = Matrix()
+
+    // Кривые рисуются процессором один раз в маски, дальше их только вращает видеочип.
+    private var ribbonMasks: List<Bitmap> = emptyList()
+    private var waveMasks: List<Bitmap> = emptyList()
+    private val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     private var cyanBlobShader: RadialGradient? = null
     private var purpleBlobShader: RadialGradient? = null
@@ -197,11 +202,23 @@ class NeonRibbonView @JvmOverloads constructor(
         repeatMode = ValueAnimator.RESTART
         interpolator = LinearInterpolator()
         addUpdateListener { animator ->
-            animPhase = animator.animatedValue as Float
-            invalidate()
+            // Не чаще ~30 кадров/с: на экране 120 Гц полная частота вчетверо дороже.
+            // Время берём настоящее: часы аниматора ускоряет настройка «Для разработчиков».
+            val now = AnimationUtils.currentAnimationTimeMillis()
+            if (now - lastFrameAt >= FRAME_MS) {
+                lastFrameAt = now
+                // Фаза копится, а не начинается с нуля: иначе на стыке циклов рисунок дёргается.
+                val value = animator.animatedValue as Float
+                val step = value - lastValue
+                animPhase += if (step < 0f) step + 1f else step
+                lastValue = value
+                invalidate()
+            }
         }
     }
 
+    private var lastFrameAt = 0L
+    private var lastValue = 0f
     private var stateAnimator: ValueAnimator? = null
 
     init {
@@ -213,6 +230,7 @@ class NeonRibbonView @JvmOverloads constructor(
         cx = w * 0.5f
         cy = h * 0.5f
         baseRadius = min(w, h) * 0.5f
+        dropMasks()
         rebuildShaders()
     }
 
@@ -223,6 +241,7 @@ class NeonRibbonView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         stopAllAnimators()
+        dropMasks()
         super.onDetachedFromWindow()
     }
 
@@ -241,8 +260,11 @@ class NeonRibbonView @JvmOverloads constructor(
     }
 
     private fun updatePhaseAnimatorState() {
-        if (isEffectivelyVisible() && isActive) {
+        // shortcut: энергосбережение и настройка проверяются при показе экрана, а не в момент переключения.
+        val powerSave = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+        if (isEffectivelyVisible() && isActive && !powerSave && Prefs(context).ringAnimation) {
             if (!phaseAnimator.isRunning) {
+                lastValue = 0f
                 phaseAnimator.start()
             }
         } else {
@@ -366,6 +388,7 @@ class NeonRibbonView @JvmOverloads constructor(
     }
 
     private fun rebuildSceneData() {
+        dropMasks()
         ribbons.clear()
         val count = ribbonCount.coerceAtLeast(2)
         for (i in 0 until count) {
@@ -425,14 +448,6 @@ class NeonRibbonView @JvmOverloads constructor(
                 )
             )
         }
-
-        geoVertices.clear()
-        val vCount = 14
-        for (i in 0 until vCount) {
-            val angle = i * (2f * PI.toFloat() / vCount) + (nextRand() - 0.5f) * 0.14f
-            val rFactor = 0.65f + nextRand() * 0.25f
-            geoVertices.add(GeoVertex(angle, rFactor))
-        }
     }
 
     private fun evalRibbonRadius(spec: RibbonSpec, theta: Float, angleRad: Float): Float {
@@ -470,7 +485,7 @@ class NeonRibbonView @JvmOverloads constructor(
 
         // 4. Основные шелковистые неоновые ленты и тонкие энергетические нити (гаснут при выключении)
         if (ringIntensity > 0.01f) {
-            drawAuroraRibbons(canvas, angleRad, ringIntensity)
+            drawAuroraRibbons(canvas, angleRad, activeProgress)
         }
 
         // 5. Плотные потоки звёздной пыли вдоль лент
@@ -487,6 +502,9 @@ class NeonRibbonView @JvmOverloads constructor(
             nebulaPaint.alpha = 255
             canvas.drawCircle(cx, cy, baseRadius * 0.62f, nebulaPaint)
         }
+
+        // 8. Сетка волн поверх тёмной середины, до надписи не доходит
+        if (ringIntensity > 0.01f) drawInnerWaves(canvas, angleRad, activeProgress)
     }
 
     private fun drawNebulaClouds(canvas: Canvas, angleRad: Float, intensity: Float) {
@@ -538,83 +556,103 @@ class NeonRibbonView @JvmOverloads constructor(
             canvas.drawCircle(ox, oy, r, geoPaint)
         }
 
-        // Тонкая полигональная сетка по периметру
-        val meshAlpha = (42f * intensity).toInt().coerceIn(0, 255)
-        geoPaint.color = withAlpha(blueColor, meshAlpha)
-        geoPaint.strokeWidth = (baseRadius * 0.0022f).coerceAtLeast(1f)
-
-        val rot = angleRad * 0.08f
-        val vCount = geoVertices.size
-        for (i in 0 until vCount) {
-            val v1 = geoVertices[i]
-            val a1 = v1.angle + rot
-            val r1 = baseRadius * v1.radiusFactor
-            val x1 = cx + cos(a1) * r1
-            val y1 = cy + sin(a1) * r1
-
-            val v2 = geoVertices[(i + 1) % vCount]
-            val a2 = v2.angle + rot
-            val r2 = baseRadius * v2.radiusFactor
-            canvas.drawLine(x1, y1, cx + cos(a2) * r2, cy + sin(a2) * r2, geoPaint)
-
-            if (i % 2 == 0) {
-                val v3 = geoVertices[(i + 2) % vCount]
-                val a3 = v3.angle + rot
-                val r3 = baseRadius * v3.radiusFactor
-                canvas.drawLine(x1, y1, cx + cos(a3) * r3, cy + sin(a3) * r3, geoPaint)
-            }
-
-            particlePaint.color = withAlpha(if (i % 2 == 0) cyanColor else purpleColor, (105f * intensity).toInt().coerceIn(0, 255))
-            canvas.drawCircle(x1, y1, (baseRadius * 0.0042f).coerceAtLeast(1.2f), particlePaint)
-        }
+        // Чёткий внешний круг
+        geoPaint.color = withAlpha(blueColor, (120f * intensity).toInt().coerceIn(0, 255))
+        geoPaint.strokeWidth = baseRadius * 0.007f
+        canvas.drawCircle(cx, cy, baseRadius * 0.95f, geoPaint)
     }
 
-    private fun drawAuroraRibbons(canvas: Canvas, angleRad: Float, intensity: Float) {
-        val cShader = cyanRibbonShader ?: return
-        val pShader = purpleRibbonShader ?: return
+    private fun dropMasks() {
+        ribbonMasks = emptyList()
+        waveMasks = emptyList()
+    }
 
-        val steps = 140
-        val stepRad = (2.0 * PI / steps).toFloat()
-        val degBase = Math.toDegrees(angleRad.toDouble()).toFloat()
+    private fun mask(draw: (Canvas) -> Unit): Bitmap =
+        Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8).also { draw(Canvas(it)) }
 
-        for (spec in ribbons) {
+    /** Пучки тонких волн с внутренней стороны кольца: сходятся на нём и расходятся к центру. */
+    private fun waveMask(purple: Boolean): Bitmap = mask { canvas ->
+        val lines = 9
+        val steps = 180
+        geoPaint.strokeWidth = (baseRadius * 0.003f).coerceAtLeast(1f)
+        for (n in 0 until lines) {
+            if ((n % 3 == 2) != purple) continue
+            val k = n / (lines - 1f)
             ribbonPath.reset()
             for (s in 0..steps) {
-                val theta = s * stepRad
-                val r = evalRibbonRadius(spec, theta, angleRad)
+                val theta = s * 2f * PI.toFloat() / steps
+                val fan = 0.5f + 0.5f * sin(theta * 5f)
+                val r = baseRadius * (0.665f - k * 0.1f * fan * fan + 0.018f * sin(theta * 11f + k * 2.2f) * fan)
                 val x = cx + cos(theta) * r
                 val y = cy + sin(theta) * r
                 if (s == 0) ribbonPath.moveTo(x, y) else ribbonPath.lineTo(x, y)
             }
             ribbonPath.close()
+            geoPaint.color = withAlpha(Color.BLACK, ((175f - 90f * k) * glowBrightness).toInt())
+            canvas.drawPath(ribbonPath, geoPaint)
+        }
+    }
 
+    private fun drawInnerWaves(canvas: Canvas, angleRad: Float, progress: Float) {
+        if (waveMasks.isEmpty()) waveMasks = listOf(waveMask(false), waveMask(true))
+        canvas.save()
+        canvas.rotate(Math.toDegrees(-angleRad / 5.0).toFloat(), cx, cy)
+        maskPaint.shader = null
+        waveMasks.forEachIndexed { i, bitmap ->
+            maskPaint.color = withAlpha(if (i == 1) purpleColor else cyanColor, (255f * progress).toInt())
+            canvas.drawBitmap(bitmap, 0f, 0f, maskPaint)
+        }
+        canvas.restore()
+    }
+
+    /** На сколько повернулась лента: её главная волна бежит навстречу переливу цвета. */
+    private fun ribbonTurn(spec: RibbonSpec, angleRad: Float): Float =
+        -angleRad * spec.flowDirection / spec.freq1
+
+    private fun ribbonMask(spec: RibbonSpec): Bitmap = mask { canvas ->
+        val steps = 140
+        ribbonPath.reset()
+        for (s in 0..steps) {
+            val theta = s * 2f * PI.toFloat() / steps
+            val r = evalRibbonRadius(spec, theta, 0f)
+            val x = cx + cos(theta) * r
+            val y = cy + sin(theta) * r
+            if (s == 0) ribbonPath.moveTo(x, y) else ribbonPath.lineTo(x, y)
+        }
+        ribbonPath.close()
+
+        val baseStroke = baseRadius * spec.strokeFactor * ribbonThicknessScale
+        // Широкая мягкая вуаль, неоновый ореол, яркое тело и тонкое светящееся ядро.
+        stroke(canvas, baseStroke * 5.6f, 26f)
+        stroke(canvas, baseStroke * 2.8f, 64f)
+        stroke(canvas, baseStroke * 1.15f, 145f)
+        stroke(canvas, (baseStroke * 0.36f).coerceAtLeast(1.2f), 230f)
+    }
+
+    private fun stroke(canvas: Canvas, width: Float, alpha: Float) {
+        ribbonPaint.strokeWidth = width
+        ribbonPaint.alpha = (alpha * glowBrightness).toInt().coerceIn(0, 255)
+        canvas.drawPath(ribbonPath, ribbonPaint)
+    }
+
+    private fun drawAuroraRibbons(canvas: Canvas, angleRad: Float, progress: Float) {
+        val cShader = cyanRibbonShader ?: return
+        val pShader = purpleRibbonShader ?: return
+        if (ribbonMasks.isEmpty()) ribbonMasks = ribbons.map { ribbonMask(it) }
+
+        val degBase = Math.toDegrees(angleRad.toDouble()).toFloat()
+        maskPaint.color = withAlpha(Color.BLACK, (255f * progress).toInt())
+        ribbons.forEachIndexed { i, spec ->
+            val turn = Math.toDegrees(ribbonTurn(spec, angleRad).toDouble()).toFloat()
             val shader = if (spec.isCyanPrimary) cShader else pShader
-            shaderMatrix.reset()
-            shaderMatrix.setRotate(degBase * spec.flowDirection + spec.shaderAngleOffset, cx, cy)
+            // Цвет течёт по ленте сам по себе, поэтому поворот холста из него вычитаем.
+            shaderMatrix.setRotate(degBase * spec.flowDirection + spec.shaderAngleOffset - turn, cx, cy)
             shader.setLocalMatrix(shaderMatrix)
-            ribbonPaint.shader = shader
-
-            val baseStroke = baseRadius * spec.strokeFactor * ribbonThicknessScale
-
-            // 1. Широкая мягкая вуаль (эффект дымчатого свечения)
-            ribbonPaint.strokeWidth = baseStroke * 5.6f
-            ribbonPaint.alpha = (26f * intensity).toInt().coerceIn(0, 255)
-            canvas.drawPath(ribbonPath, ribbonPaint)
-
-            // 2. Средний неоновый ореол
-            ribbonPaint.strokeWidth = baseStroke * 2.8f
-            ribbonPaint.alpha = (64f * intensity).toInt().coerceIn(0, 255)
-            canvas.drawPath(ribbonPath, ribbonPaint)
-
-            // 3. Основное яркое тело ленты
-            ribbonPaint.strokeWidth = baseStroke * 1.15f
-            ribbonPaint.alpha = (145f * intensity).toInt().coerceIn(0, 255)
-            canvas.drawPath(ribbonPath, ribbonPaint)
-
-            // 4. Тонкое светящееся ядро
-            ribbonPaint.strokeWidth = (baseStroke * 0.36f).coerceAtLeast(1.2f)
-            ribbonPaint.alpha = (230f * intensity).toInt().coerceIn(0, 255)
-            canvas.drawPath(ribbonPath, ribbonPaint)
+            maskPaint.shader = shader
+            canvas.save()
+            canvas.rotate(turn, cx, cy)
+            canvas.drawBitmap(ribbonMasks[i], 0f, 0f, maskPaint)
+            canvas.restore()
         }
     }
 
@@ -632,7 +670,8 @@ class NeonRibbonView @JvmOverloads constructor(
         for (p in stardust) {
             val spec = ribbons[p.ribbonIndex % ribbons.size]
             val theta = p.baseTheta + angleRad * p.driftSpeed
-            val ribbonR = evalRibbonRadius(spec, theta, angleRad)
+            // Лента повёрнута целиком — радиус берём в её собственных координатах.
+            val ribbonR = evalRibbonRadius(spec, theta - ribbonTurn(spec, angleRad), 0f)
             val r = ribbonR + baseRadius * p.radialOffset
             val x = cx + cos(theta) * r
             val y = cy + sin(theta) * r
@@ -673,6 +712,10 @@ class NeonRibbonView @JvmOverloads constructor(
             canvas.drawLine(x - flareLen, y, x + flareLen, y, flarePaint)
             canvas.drawLine(x, y - flareLen, x, y + flareLen, flarePaint)
         }
+    }
+
+    private companion object {
+        const val FRAME_MS = 30L
     }
 
     private fun withAlpha(color: Int, alpha: Int): Int {

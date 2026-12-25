@@ -20,6 +20,14 @@ object WallpaperBackground {
     fun isAvailable(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()
 
+    /** Экраны из готовой разметки в неоновой теме получают тот же космос, прозрачную шапку и шрифт. */
+    fun neonScreen(activity: Activity, root: View, toolbar: View) {
+        if (!ThemeManager.isNeon(activity)) return
+        apply(activity, root)
+        toolbar.background = null
+        root.viewTreeObserver.addOnGlobalLayoutListener { Face.apply(root) }
+    }
+
     fun apply(activity: Activity, root: View) {
         val prefs = Prefs(activity)
         if (prefs.themeStyle == "neon") {

@@ -25,6 +25,7 @@ class AlertsActivity : AppCompatActivity() {
         binding = ActivityAlertsBinding.inflate(layoutInflater)
         setContentView(binding.root)
         SystemBars.apply(this, binding.root, binding.toolbar)
+        WallpaperBackground.neonScreen(this, binding.root, binding.toolbar)
 
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.toolbar.inflateMenu(R.menu.alerts_menu)

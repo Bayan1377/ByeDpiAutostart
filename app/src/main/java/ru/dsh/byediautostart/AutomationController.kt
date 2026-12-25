@@ -37,6 +37,8 @@ object AutomationController {
     private var activeProvider = Provider.NONE
     private var desiredProvider = Provider.NONE
     private var pendingStart = false
+    private var switchDeadline = 0L
+    private var switchFromUp = false
     private var lastForegroundPackage: String? = null
     private var prizrakBackAttempts = 0
     private var screenOff = false
@@ -65,7 +67,8 @@ object AutomationController {
         screenOff = true
         val app = appContext ?: return
         val p = prefs ?: return
-        if (p.screenOffKeepVpn) return
+        // Автоматизация выключена — VPN включён вручную, он не наш.
+        if (!p.enabled || p.screenOffKeepVpn) return
         stopVpnForScreenOff(app)
     }
 
@@ -312,25 +315,40 @@ object AutomationController {
     /**
      * Выбирает VPN-приложение для текущей цели и переключает его.
      * Два VPN одновременно работать не могут, поэтому старый сначала выключается,
-     * новый запускается через паузу.
+     * новый запускается, как только старый погас. Если гасить нечего, запуск сразу.
      */
     private fun applyProvider(target: String?) {
         val wanted = resolveProvider(target)
         desiredProvider = wanted
         if (wanted == activeProvider) return
 
+        switchFromUp = vpn?.isVpnUp() == true
+        val wait = when {
+            switchFromUp -> 5_000L
+            // Старый VPN ещё только поднимался: признака «погас» не будет, ждём вслепую.
+            activeProvider != Provider.NONE -> 1_500L
+            else -> 0L
+        }
+        switchDeadline = SystemClock.elapsedRealtime() + wait
         stopProvider(activeProvider)
         activeProvider = Provider.NONE
         pendingStart = true
         mainHandler.removeCallbacks(providerStarter)
         mainHandler.removeCallbacks(dismissPrizrak)
-        mainHandler.postDelayed(providerStarter, 1_500L)
+        mainHandler.post(providerStarter)
         lastStartAt = 0
     }
 
-    private val providerStarter = Runnable {
-        pendingStart = false
-        if (core?.targetActive == true) startActiveIfDue()
+    private val providerStarter = object : Runnable {
+        override fun run() {
+            val now = SystemClock.elapsedRealtime()
+            if (AutomationCore.mustWaitForSwitch(now, switchDeadline, switchFromUp, vpn?.isVpnUp() == true)) {
+                mainHandler.postDelayed(this, 100L)
+                return
+            }
+            pendingStart = false
+            if (core?.targetActive == true) startActiveIfDue()
+        }
     }
 
     private fun startActiveIfDue() {

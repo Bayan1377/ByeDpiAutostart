@@ -27,6 +27,8 @@ class AppPickerActivity : AppCompatActivity() {
         binding = ActivityAppPickerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         SystemBars.apply(this, binding.root, binding.toolbar)
+        WallpaperBackground.neonScreen(this, binding.root, binding.toolbar)
+        if (ThemeManager.isNeon(this)) binding.etSearch.background = Glass.plain(24)
 
         prefs = Prefs(this)
         val profileId = intent.getStringExtra(EXTRA_PROFILE_ID)

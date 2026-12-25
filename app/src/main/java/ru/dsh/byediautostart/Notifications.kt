@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.media.RingtoneManager
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
@@ -84,13 +83,15 @@ object Notifications {
     }
 
     fun alertMissing(context: Context) {
+        // По нажатию главный экран сразу предложит скачать ByeByeDPI, без браузера.
+        Prefs(context).lastByeDpiPrompt = 0L
         val title = context.getString(R.string.notif_missing_title)
         val text = context.getString(R.string.notif_missing_text)
         AlertLog.add(context, "missing", title, text)
         val builder = alertBase(context, title, text).addAction(
             R.drawable.ic_notification,
             context.getString(R.string.action_install),
-            webIntent(context, "https://github.com/romanvht/ByeByeDPI/releases/latest", 31),
+            mainIntent(context),
         )
         notify(context, ID_MISSING, builder.build())
     }
@@ -215,14 +216,6 @@ object Notifications {
             36,
             Intent(context, AccessibilityOpenActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-
-    private fun webIntent(context: Context, url: String, requestCode: Int): PendingIntent =
-        PendingIntent.getActivity(
-            context,
-            requestCode,
-            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 }

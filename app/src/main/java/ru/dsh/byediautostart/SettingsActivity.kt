@@ -170,10 +170,16 @@ class SettingsActivity : BaseScreenActivity() {
     private fun showVpnDownloadDialog(app: VpnAppRegistry.App) {
         MaterialAlertDialogBuilder(this)
             .setTitle(app.label)
-            .setMessage(R.string.settings_vpn_download_message)
+            .setMessage(
+                if (app.repo != null) R.string.settings_vpn_download_message else R.string.settings_vpn_download_site,
+            )
             .setPositiveButton(R.string.settings_vpn_download) { _, _ ->
+                if (app.repo != null) {
+                    AppUpdateDownloader.downloadApp(this, app.label, app.repo)
+                    return@setPositiveButton
+                }
                 try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.downloadUrl)))
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(VpnAppRegistry.HAPP_PLUS_URL)))
                 } catch (e: Exception) {
                     Toast.makeText(this, R.string.settings_vpn_download_failed, Toast.LENGTH_SHORT).show()
                 }
@@ -219,6 +225,15 @@ class SettingsActivity : BaseScreenActivity() {
                     "стеклянные карточки с неоновой обводкой, парящая навигация и светящаяся лента.",
                 body,
             )
+            val animation = MaterialSwitch(this).apply {
+                text = getString(R.string.settings_ring_animation)
+                isChecked = prefs.ringAnimation
+                minHeight = dp(48)
+                setTextColor(color(R.color.text_primary))
+            }
+            animation.setOnCheckedChangeListener { _, checked -> prefs.ringAnimation = checked }
+            body.addView(animation)
+            hint(getString(R.string.settings_ring_animation_hint), body)
             return
         }
         hint("Классическая тема — прежний вид приложения.", body)

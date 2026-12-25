@@ -22,5 +22,7 @@
     <color name="ring_end">#7A3FD6</color>
     <color name="ok">#16744A</color>
     <color name="warn">#935300</color>
+    <color name="neon_accent">#5FE0EA</color>
+    <color name="neon_primary">#45BFD8</color>
     <color name="track_off">#D5DFE9</color>
 </resources>

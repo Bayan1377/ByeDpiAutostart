@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -99,13 +100,13 @@ class MainActivity : BaseScreenActivity() {
         addVpnChoice(right)
         addRowCard(
             R.drawable.ic_apps,
-            "${getString(R.string.pick_apps)} · ${TargetPackages.installedCount(this, prefs.targets)}",
+            "${getString(R.string.pick_apps)}\u00A0·\u00A0${TargetPackages.installedCount(this, prefs.targets)}",
             null,
             right,
         ) { startActivity(Intent(this, AppPickerActivity::class.java)) }
         addRowCard(
             R.drawable.ic_vpn_key,
-            "${getString(R.string.pick_vpn_apps)} · ${TargetPackages.installedCount(this, prefs.vpnTargets)}",
+            "${getString(R.string.pick_vpn_apps)}\u00A0·\u00A0${TargetPackages.installedCount(this, prefs.vpnTargets)}",
             null,
             right,
         ) {
@@ -135,7 +136,7 @@ class MainActivity : BaseScreenActivity() {
             val r = NeonRibbonView(this).apply {
                 // Фон приложения должен просвечивать — не рисуем непрозрачный квадрат под лентой.
                 backgroundColorInt = android.graphics.Color.TRANSPARENT
-                ribbonCount = 4
+                ribbonCount = 6
                 ribbonThicknessScale = 1.75f
                 glowBrightness = 1.15f
                 stardustCount = 340
@@ -146,12 +147,11 @@ class MainActivity : BaseScreenActivity() {
             val content = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(76), 0, dp(76), 0)
             }
-            ringIcon = iconView(R.drawable.ic_shield, accent)
+            ringIcon = iconView(R.drawable.ic_shield_neon, accent)
             content.addView(ringIcon, LinearLayout.LayoutParams(dp(42), dp(42)).apply { bottomMargin = dp(6) })
             tvVpn = titleText("").apply {
-                textSize = 20f
+                textSize = 17f
                 gravity = Gravity.CENTER
                 maxLines = 2
             }
@@ -162,7 +162,7 @@ class MainActivity : BaseScreenActivity() {
                 ellipsize = TextUtils.TruncateAt.END
                 textSize = 12f
             }
-            holder.addView(content, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
+            holder.addView(content, FrameLayout.LayoutParams(dp(150), MATCH, Gravity.CENTER))
             // В неоновой теме сам круг — большая кнопка включения/выключения автоматизации.
             holder.isClickable = true
             holder.isFocusable = true
@@ -338,7 +338,8 @@ class MainActivity : BaseScreenActivity() {
                 setPadding(0, dp(10), 0, 0)
             }
             if (!p.granted) hint(getString(p.why), card)
-            addButton(card, getString(if (p.granted) R.string.btn_byedpi else p.action), p.open)
+            val button = addButton(card, getString(if (p.granted) R.string.btn_byedpi else p.action), p.open)
+            if (!p.granted) button.asMain()
         }
         return missing.isEmpty()
     }
@@ -385,7 +386,9 @@ class MainActivity : BaseScreenActivity() {
         }
         if (tvVpn != null) {
             tvVpn?.text = if (enabled) "Автоматизация включена" else "Автоматизация выключена"
-            tvTarget?.text = if (enabled) serviceText else "Нажмите, чтобы включить"
+            tvTarget?.text = if (enabled) serviceText.replace(" · ", "\n") else "Нажмите, чтобы включить"
+            tvTarget?.setTextColor(if (enabled) accent else color(R.color.text_secondary))
+            ringIcon?.imageTintList = if (enabled) null else ColorStateList.valueOf(color(R.color.text_secondary))
             ringHolder?.contentDescription = if (enabled) {
                 "Автоматизация включена, $serviceText. Нажмите, чтобы выключить"
             } else {
@@ -403,7 +406,7 @@ class MainActivity : BaseScreenActivity() {
         tvUpdateText = hint("", updateBody)
         progressUpdate = LinearProgressIndicator(this)
         updateBody.addView(progressUpdate, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
-        btnUpdate = addButton(updateBody, "") {}
+        btnUpdate = addButton(updateBody, "") {}.asMain()
     }
 
     private fun renderUpdate(state: UpdateChecker.UiState) {

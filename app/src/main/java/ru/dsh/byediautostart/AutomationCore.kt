@@ -78,4 +78,13 @@ class AutomationCore(
         stopAt = null
         lastTargetPackage = null
     }
+
+    companion object {
+        /**
+         * Два VPN сразу не живут. Если старый работал ([wasUp]) — ждём, пока погаснет, но не дольше
+         * [deadline]; если он ещё только поднимался, признака нет — ждём весь срок.
+         */
+        fun mustWaitForSwitch(now: Long, deadline: Long, wasUp: Boolean, up: Boolean): Boolean =
+            now < deadline && (up || !wasUp)
+    }
 }

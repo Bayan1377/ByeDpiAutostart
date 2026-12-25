@@ -136,4 +136,14 @@ class AutomationCoreTest {
         assertEquals(-1L, c.delayAfterLeave(mapOf(youtube to -1L, launcher to 0L), 15_000L))
         assertEquals(15_000L, c.delayAfterLeave(mapOf(instagram to 5_000L), 15_000L))
     }
+
+    @Test
+    fun `при смене VPN ждём только пока старый не погас`() {
+        assertTrue(AutomationCore.mustWaitForSwitch(100, 5_000, wasUp = true, up = true))
+        assertFalse(AutomationCore.mustWaitForSwitch(200, 5_000, wasUp = true, up = false))
+        assertFalse(AutomationCore.mustWaitForSwitch(5_000, 5_000, wasUp = true, up = true))
+        // Старый ещё поднимался — ждём весь срок.
+        assertTrue(AutomationCore.mustWaitForSwitch(1_499, 1_500, wasUp = false, up = false))
+        assertFalse(AutomationCore.mustWaitForSwitch(0, 0, wasUp = false, up = false))
+    }
 }

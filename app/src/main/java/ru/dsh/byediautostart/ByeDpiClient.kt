@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.util.Log
 import java.io.File
@@ -118,19 +117,6 @@ object ByeDpiClient {
             am.killBackgroundProcesses(pkg)
         } catch (e: Exception) {
             Log.w(TAG, "killBackgroundProcesses не сработал", e)
-        }
-    }
-
-    fun openDownloadPage(context: Context) {
-        val intent = Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse("https://github.com/romanvht/ByeByeDPI/releases/latest"),
-        )
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            context.startActivity(intent)
-        } catch (e: Exception) {
-            Log.w(TAG, "Браузер недоступен", e)
         }
     }
 

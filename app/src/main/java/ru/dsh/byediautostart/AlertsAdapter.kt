@@ -33,6 +33,10 @@ class AlertsAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val binding = ItemAlertBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        if (ThemeManager.isNeon(parent.context)) binding.root.apply {
+            strokeWidth = 0
+            background = Glass.card()
+        }
         return Holder(binding)
     }
 

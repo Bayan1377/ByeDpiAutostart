@@ -45,6 +45,11 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_THEME_STYLE, "classic")?.takeIf { it == "neon" || it == "classic" } ?: "classic"
         set(value) = sp.edit().putString(KEY_THEME_STYLE, if (value == "neon") "neon" else "classic").apply()
 
+    /** Переливается ли кольцо на главном экране (тема «Неон»). */
+    var ringAnimation: Boolean
+        get() = sp.getBoolean(KEY_RING_ANIMATION, true)
+        set(value) = sp.edit().putBoolean(KEY_RING_ANIMATION, value).apply()
+
     /** Выбор VPN: auto / byedpi / custom. */
     var vpnMode: String
         get() = sp.getString(KEY_VPN_MODE, VPN_MODE_AUTO) ?: VPN_MODE_AUTO
@@ -201,6 +206,7 @@ class Prefs(context: Context) {
         private const val KEY_BYE_DPI_PACKAGE = "byedpi_package"
     private const val KEY_DARK_THEME = "dark_theme"
     private const val KEY_THEME_STYLE = "theme_style"
+    private const val KEY_RING_ANIMATION = "ring_animation"
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
         private const val KEY_LAST_BYE_DPI_PROMPT = "last_byedpi_prompt"
         private const val KEY_LATEST_VERSION = "latest_version"

@@ -60,6 +60,9 @@ class AppWatcherService : AccessibilityService() {
         cleanupDone = false
         instance = this
         AutomationController.attach(this)
+        // При повторной привязке в том же процессе attach() ничего не делает,
+        // а onWatcherDisabled() сторожевую службу уже остановил.
+        if (prefs.enabled) WatchdogService.start(this)
         HealthMonitor.onAccessibilityConnected(this)
         if (!screenReceiverRegistered) {
             ContextCompat.registerReceiver(

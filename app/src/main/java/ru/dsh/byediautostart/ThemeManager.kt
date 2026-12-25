@@ -27,9 +27,11 @@ object ThemeManager {
     }
 
     @StyleRes
-    fun themeRes(context: Context): Int = R.style.Theme_ByeDpiAutostart_Teal
+    fun themeRes(context: Context): Int =
+        if (isNeon(context)) R.style.Theme_ByeDpiAutostart_Neon else R.style.Theme_ByeDpiAutostart_Teal
 
-    fun accentColor(context: Context): Int = ContextCompat.getColor(context, R.color.palette_teal)
+    fun accentColor(context: Context): Int = 
+        ContextCompat.getColor(context, if (isNeon(context)) R.color.neon_accent else R.color.palette_teal)
 
     /** Второй цвет неоновой ленты/обводки. */
     fun ringEndColor(context: Context): Int = ContextCompat.getColor(context, R.color.ring_end)

@@ -13,30 +13,30 @@ object VpnAppRegistry {
         val label: String,
         val kind: Kind,
         val installed: Boolean = true,
-        val downloadUrl: String = "",
+        /** Репозиторий GitHub с APK; null — автор выкладывает его только на своём сайте. */
+        val repo: String? = null,
     )
 
-    private const val PRIZRAK_URL = "https://github.com/legiz-ru/Prizrak-Box/releases/latest"
-    private const val INCY_URL = "https://github.com/INCY-DEV/incy-platforms/releases/latest"
-    private const val HAPP_URL = "https://github.com/Happ-proxy/happ-android/releases/latest"
-    private const val HAPP_PLUS_URL = "https://happ.living/plus/download"
+    private const val PRIZRAK_REPO = "legiz-ru/Prizrak-Box"
+    private const val INCY_REPO = "INCY-DEV/incy-platforms"
+    private const val HAPP_REPO = "Happ-proxy/happ-android"
+    const val HAPP_PLUS_URL = "https://happ.living/plus/download"
 
     /** Все поддерживаемые VPN, включая неустановленные — их можно скачать. */
     fun supported(context: Context): List<App> {
         val result = mutableListOf<App>()
-        addApp(context, result, PrizrakClient.PACKAGE, "Призрак Box", Kind.PRIZRAK, PRIZRAK_URL)
-        addApp(context, result, IncyClient.PACKAGE, "INCY", Kind.INCY, INCY_URL)
+        addApp(context, result, PrizrakClient.PACKAGE, "Призрак Box", Kind.PRIZRAK, PRIZRAK_REPO)
+        addApp(context, result, IncyClient.PACKAGE, "INCY", Kind.INCY, INCY_REPO)
         HappClient.findPackage(context)?.let { pkg ->
-            result += App(pkg, label(context, pkg), Kind.HAPP, downloadUrl = HAPP_URL)
+            result += App(pkg, label(context, pkg), Kind.HAPP, repo = HAPP_REPO)
         } ?: run {
-            result += App("su.happ.proxyutility", "Happ", Kind.HAPP, installed = false, downloadUrl = HAPP_URL)
+            result += App("su.happ.proxyutility", "Happ", Kind.HAPP, installed = false, repo = HAPP_REPO)
         }
         if (HappPlusClient.isInstalled(context)) {
             result += App(
                 HappPlusClient.PACKAGE,
                 label(context, HappPlusClient.PACKAGE),
                 Kind.HAPP_PLUS,
-                downloadUrl = HAPP_PLUS_URL,
             )
         } else {
             result += App(
@@ -44,7 +44,6 @@ object VpnAppRegistry {
                 "Happ Plus",
                 Kind.HAPP_PLUS,
                 installed = false,
-                downloadUrl = HAPP_PLUS_URL,
             )
         }
         return result.distinctBy { it.packageName }
@@ -63,13 +62,13 @@ object VpnAppRegistry {
         pkg: String,
         fallbackLabel: String,
         kind: Kind,
-        downloadUrl: String,
+        repo: String,
     ) {
         try {
             context.packageManager.getPackageInfo(pkg, 0)
-            out += App(pkg, label(context, pkg), kind, downloadUrl = downloadUrl)
+            out += App(pkg, label(context, pkg), kind, repo = repo)
         } catch (e: PackageManager.NameNotFoundException) {
-            out += App(pkg, fallbackLabel, kind, installed = false, downloadUrl = downloadUrl)
+            out += App(pkg, fallbackLabel, kind, installed = false, repo = repo)
         }
     }
 

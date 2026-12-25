@@ -80,7 +80,7 @@ class ScheduleActivity : BaseScreenActivity() {
                     textSize = 12f
                     gravity = Gravity.CENTER
                     setTypeface(typeface, if (on) Typeface.BOLD else Typeface.NORMAL)
-                    setTextColor(if (on) Color.WHITE else androidx.core.content.ContextCompat.getColor(this@ScheduleActivity, R.color.text_secondary))
+                    setTextColor(if (on) (if (ThemeManager.isNeon(context)) color(R.color.palette_on_primary) else Color.WHITE) else androidx.core.content.ContextCompat.getColor(this@ScheduleActivity, R.color.text_secondary))
                     background = GradientDrawable().apply {
                         setColor(if (on) ThemeManager.accentColor(this@ScheduleActivity) else Color.TRANSPARENT)
                         cornerRadius = dp(12).toFloat()

@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
 import android.text.TextUtils
 import android.view.Gravity
@@ -64,6 +65,7 @@ abstract class BaseScreenActivity : AppCompatActivity() {
             layoutParams = ViewGroup.LayoutParams(MATCH, MATCH)
         }
         WallpaperBackground.apply(this, rootView)
+        if (neon) rootView.viewTreeObserver.addOnGlobalLayoutListener { Face.apply(rootView) }
 
         val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val toolbar = buildToolbar()
@@ -110,7 +112,7 @@ abstract class BaseScreenActivity : AppCompatActivity() {
                 nav = setupNav(BottomNavigationView(this), current)
                 rootView.addView(
                     nav,
-                    LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                    LinearLayout.LayoutParams(MATCH, if (neon) dp(66) else WRAP).apply {
                         if (neon) setMargins(dp(12), 0, dp(12), dp(10))
                     },
                 )
@@ -127,7 +129,9 @@ abstract class BaseScreenActivity : AppCompatActivity() {
                     railWrap?.updateLayoutParams { width = dp(104) + bars.left }
                     railWrap?.setPadding(bars.left, 0, 0, 0)
                 } else {
-                    nav?.setPadding(dp(6), dp(4), dp(6), dp(4) + bars.bottom)
+                    // Меню висит над системной полосой, а не заходит под неё.
+                    nav?.setPadding(dp(5), dp(5), dp(5), dp(5))
+                    nav?.updateLayoutParams<LinearLayout.LayoutParams> { bottomMargin = dp(10) + bars.bottom }
                 }
             } else {
                 // Классическая тема: фон шапки и меню доходит до края экрана.
@@ -174,7 +178,7 @@ abstract class BaseScreenActivity : AppCompatActivity() {
                 setNavigationOnClickListener { finish() }
             }
             screenIcon != 0 -> {
-                val icon = ContextCompat.getDrawable(context, screenIcon)?.mutate()
+                val icon = ContextCompat.getDrawable(context, neonIcon(screenIcon))?.mutate()
                 icon?.setTint(accent)
                 logo = InsetDrawable(icon, 0, 0, dp(12), 0)
             }
@@ -185,9 +189,19 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         inflateMenu(R.menu.nav_menu)
         labelVisibilityMode = NavigationBarView.LABEL_VISIBILITY_LABELED
         if (ThemeManager.isNeon(this@BaseScreenActivity)) {
-            background = NeonPanelDrawable()
+            background = Glass.nav()
             backgroundTintList = null
             elevation = 0f
+            isItemActiveIndicatorEnabled = false
+            itemBackground = StateListDrawable().apply { addState(intArrayOf(android.R.attr.state_checked), Glass.selected()) }
+            itemPaddingTop = dp(8)
+            itemPaddingBottom = 0
+            if (this is BottomNavigationView) {
+                // Material держит 80dp и у самого меню, и у ряда пунктов внутри – кружок выбора обрезался бы.
+                minimumHeight = 0
+                getChildAt(0).minimumHeight = 0
+            }
+            for (i in 0 until menu.size()) menu.getItem(i).setIcon(NEON_NAV_ICONS[menu.getItem(i).itemId] ?: continue)
         } else {
             setBackgroundColor(color(R.color.bar_bg))
         }
@@ -253,15 +267,11 @@ abstract class BaseScreenActivity : AppCompatActivity() {
 
     private fun cardFor(body: View, strokeAccent: Int? = null): MaterialCardView {
         if (ThemeManager.isNeon(this)) {
-            return NeonCardView(this).apply {
+            return MaterialCardView(this).apply {
+                radius = dp(16).toFloat()
                 cardElevation = 0f
                 strokeWidth = 0
-                setCardBackgroundColor(
-                    if (strokeAccent == null) CardStyler.cardColor(this@BaseScreenActivity)
-                    else ColorUtils.blendARGB(CardStyler.cardColor(this@BaseScreenActivity), strokeAccent, 0.10f).let {
-                        ColorUtils.setAlphaComponent(it, 216)
-                    },
-                )
+                background = if (strokeAccent == null) Glass.card() else Glass.card(strokeAccent)
                 layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(12) }
                 addView(body)
             }
@@ -314,8 +324,11 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         parent.addView(cardFor(row).apply { onClick?.let { action -> setOnClickListener { action() } } })
     }
 
+    /** В неоновой теме у значков есть контурные двойники. */
+    private fun neonIcon(@DrawableRes icon: Int): Int = if (ThemeManager.isNeon(this)) NEON_ICONS[icon] ?: icon else icon
+
     protected fun iconView(@DrawableRes icon: Int, tint: Int): ImageView = ImageView(this).apply {
-        setImageResource(icon)
+        setImageResource(neonIcon(icon))
         imageTintList = ColorStateList.valueOf(tint)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -335,8 +348,10 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         perRow: Int = labels.size,
         onPick: (Int) -> Unit,
     ) {
+        parent.clipChildren = false
+        parent.clipToPadding = false
         labels.withIndex().chunked(perRow).forEachIndexed { rowIndex, items ->
-            val row = LinearLayout(this)
+            val row = LinearLayout(this).apply { clipChildren = false } // свечение выходит за край кнопки
             items.forEachIndexed { position, (index, label) ->
                 row.addView(
                     choice(label, index == selected) { if (index != selected) onPick(index) },
@@ -356,16 +371,18 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         minHeight = dp(48)
         maxLines = 2
         ellipsize = TextUtils.TruncateAt.END
-        setPadding(dp(4), dp(4), dp(4), dp(4))
+        setPadding(dp(2), dp(4), dp(2), dp(4))
         if (checked) setTypeface(typeface, Typeface.BOLD)
-        setTextColor(if (checked) accent else color(R.color.text_primary))
+        val neon = ThemeManager.isNeon(context)
+        setTextColor(if (checked && !neon) accent else color(R.color.text_primary))
         val shape = GradientDrawable().apply {
             cornerRadius = dp(12).toFloat()
             setColor(if (checked) ColorUtils.setAlphaComponent(accent, 40) else 0)
             setStroke(dp(if (checked) 2 else 1), if (checked) accent else color(R.color.card_stroke))
         }
         val mask = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(-1) }
-        background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 60)), shape, mask)
+        if (neon && checked) Glass.main(this, 12)
+        else background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 60)), if (neon) Glass.plain(12) else shape, mask)
         setOnClickListener { onClick() }
         ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
@@ -381,7 +398,22 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = label
             setOnClickListener { onClick() }
+            if (ThemeManager.isNeon(context)) {
+                setTextColor(color(R.color.text_primary))
+                backgroundTintList = null
+                strokeWidth = 0
+                background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), Glass.plain(14), null)
+            }
         }
+
+    /** Главное действие карточки: в неоновой теме яркое, со свечением. */
+    protected fun MaterialButton.asMain(): MaterialButton = apply {
+        if (!ThemeManager.isNeon(context)) return@apply
+        stateListAnimator = null // иначе Material сбрасывает подъём, а с ним и свечение
+        Glass.main(this, 14)
+        typeface = Face.bold
+        (parent as? LinearLayout)?.apply { clipChildren = false; clipToPadding = false }
+    }
 
     protected fun addButton(parent: LinearLayout, label: String, onClick: () -> Unit): MaterialButton {
         val b = button(label, onClick)
@@ -471,5 +503,18 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
         const val RAIL_DP = 88
         const val COLUMN_GAP_DP = 14
+        val NEON_ICONS = mapOf(
+            R.drawable.ic_people to R.drawable.ic_people_line,
+            R.drawable.ic_history to R.drawable.ic_history_line,
+            R.drawable.ic_settings to R.drawable.ic_tune_line,
+            R.drawable.ic_apps to R.drawable.ic_apps_line,
+            R.drawable.ic_bell to R.drawable.ic_bell_line,
+        )
+        val NEON_NAV_ICONS = mapOf(
+            R.id.nav_home to R.drawable.ic_home_line,
+            R.id.nav_profiles to R.drawable.ic_people_line,
+            R.id.nav_history to R.drawable.ic_history_line,
+            R.id.nav_settings to R.drawable.ic_tune_line,
+        )
     }
 }

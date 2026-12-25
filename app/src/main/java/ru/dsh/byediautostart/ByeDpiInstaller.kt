@@ -42,7 +42,6 @@ object ByeDpiInstaller {
             .setTitle(R.string.byedpi_install_title)
             .setMessage(R.string.byedpi_install_text)
             .setPositiveButton(R.string.byedpi_install_download) { _, _ -> downloadAndInstall(activity) }
-            .setNeutralButton(R.string.byedpi_install_site) { _, _ -> ByeDpiClient.openDownloadPage(activity) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }

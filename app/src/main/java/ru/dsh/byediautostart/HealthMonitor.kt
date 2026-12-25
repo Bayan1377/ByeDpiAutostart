@@ -3,6 +3,8 @@ package ru.dsh.byediautostart
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
@@ -16,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * нет интернета, VPN не поднялся, стратегия не пропускает YouTube, служба доступности выключена.
  *
  * Проверка стратегии — лёгкий GET к youtube.com/generate_204 именно через VPN-сеть.
- * Три неудачи подряд — уведомление; успех снимает его.
+ * После неудачи повторяем через 5 секунд; три подряд — уведомление, успех снимает его.
  */
 object HealthMonitor {
 
@@ -26,9 +28,15 @@ object HealthMonitor {
     private const val CONNECTIVITY_INTERVAL_MS = 15_000L
     private const val ALERT_COOLDOWN_MS = 10 * 60_000L
     private const val FAILURES_TO_ALERT = 3
+    private const val RETRY_MS = 5_000L
 
     private val executor = Executors.newSingleThreadExecutor()
     private val probing = AtomicBoolean(false)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val retryProbe = Runnable {
+        lastProbeAt = 0L
+        if (AutomationController.needsTick()) AutomationController.onTick()
+    }
 
     @Volatile private var internetUp = true
     private var lastConnectivityAt = 0L
@@ -52,6 +60,8 @@ object HealthMonitor {
         }
 
         if (!targetActive) {
+            // Следующее открытие проверяем сразу, не дожидаясь остатка 30 секунд.
+            lastProbeAt = 0L
             resetStrategy(app)
             return
         }
@@ -93,7 +103,7 @@ object HealthMonitor {
     }
 
     private fun probeIfDue(context: Context, now: Long) {
-        if (now - lastProbeAt < PROBE_INTERVAL_MS) return
+        if (lastProbeAt != 0L && now - lastProbeAt < PROBE_INTERVAL_MS) return
         lastProbeAt = now
         if (!probing.compareAndSet(false, true)) return
 
@@ -104,6 +114,10 @@ object HealthMonitor {
 
                     Probe.FAIL -> {
                         strategyFailures++
+                        if (strategyFailures < FAILURES_TO_ALERT) {
+                            mainHandler.removeCallbacks(retryProbe)
+                            mainHandler.postDelayed(retryProbe, RETRY_MS)
+                        }
                         if (strategyFailures >= FAILURES_TO_ALERT &&
                             (lastStrategyAlertAt == 0L ||
                                 SystemClock.elapsedRealtime() - lastStrategyAlertAt >= ALERT_COOLDOWN_MS)

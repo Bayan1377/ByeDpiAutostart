@@ -44,8 +44,9 @@
     <string name="settings_vpn_title">Свой VPN</string>
     <string name="settings_vpn_none">Не выбран</string>
     <string name="settings_vpn_not_installed">%1$s — не установлено</string>
-    <string name="settings_vpn_download_hint">Нажмите на неустановленный VPN, чтобы открыть страницу загрузки.</string>
-    <string name="settings_vpn_download_message">Приложение не установлено. Открыть страницу загрузки?</string>
+    <string name="settings_vpn_download_hint">Нажмите на неустановленный VPN, чтобы скачать его.</string>
+    <string name="settings_vpn_download_message">Приложение не установлено. Скачать с GitHub автора? Android попросит подтвердить установку.</string>
+    <string name="settings_vpn_download_site">Приложение не установлено. Автор выкладывает его только на своём сайте, откроется браузер.</string>
     <string name="settings_vpn_download">Скачать</string>
     <string name="settings_vpn_download_failed">Не удалось открыть страницу загрузки</string>
     <string name="settings_screen_title">Экран погас, а приложение ещё открыто</string>
@@ -78,8 +79,17 @@
     <string name="btn_update_retry">Повторить</string>
     <string name="btn_update_allow">Разрешить</string>
     <string name="app_update_title">Доступно обновление</string>
-    <string name="app_update_text">Вышла версия %1$s. APK будет скачан с GitHub и проверен по SHA-256 перед установкой. Скачать и установить?</string>
-    <string name="app_update_download">Скачать и установить</string>
+    <string name="app_update_text">Вышла версия %1$s. Приложение скачает её само, браузер не нужен.</string>
+    <string name="app_update_download">Скачать</string>
+    <string name="app_update_downloading">Скачивается версия %1$s</string>
+    <string name="app_update_ready">Версия %1$s скачана и проверена. Нажмите «Обновить», настройки сохранятся.</string>
+    <string name="app_update_install">Обновить</string>
+    <string name="app_update_failed">Не скачалось: %1$s</string>
+    <string name="app_update_permission">Разрешите установку, вернитесь и нажмите кнопку ещё раз</string>
+    <string name="app_download_title">Скачивается %1$s</string>
+    <string name="app_download_ready">Файл скачан и проверен. Нажмите «Установить».</string>
+    <string name="app_download_install">Установить</string>
+    <string name="app_update_no_installer">Не удалось открыть установщик</string>
     <string name="widget_description">Быстрое управление автозапуском VPN</string>
     <string name="palette_dynamic">Динамические (Material You)</string>
     <string name="app_update_latest">У вас последняя версия</string>
@@ -96,8 +106,8 @@
     <string name="notif_stop_problem_text">Проверьте «Always-on VPN» и остановите ByeByeDPI вручную.</string>
     <string name="notif_no_internet_title">Нет интернета</string>
     <string name="notif_no_internet_text">Проверьте Wi-Fi или мобильную сеть: без интернета ByeByeDPI не подключится.</string>
-    <string name="notif_strategy_title">Похоже, стратегия не работает</string>
-    <string name="notif_strategy_text">Три проверки подряд не смогли открыть YouTube через VPN. Откройте ByeByeDPI и выберите другую стратегию.</string>
+    <string name="notif_strategy_title">VPN включён, но YouTube не открывается</string>
+    <string name="notif_strategy_text">Три проверки подряд не прошли. Выберите другую стратегию в ByeByeDPI или другой сервер в своём VPN.</string>
     <string name="notif_accessibility_title">Служба доступности выключена</string>
     <string name="notif_accessibility_text">Нажмите, чтобы открыть специальные возможности и включить «ByeDPI Автозапуск». Без неё приложение не видит, когда открыт YouTube, Instagram или Telegram.</string>
 
@@ -142,7 +152,6 @@
     <string name="byedpi_install_title">ByeByeDPI не установлен</string>
     <string name="byedpi_install_text">Для автоматизации нужен ByeByeDPI. Скачать APK с GitHub и установить?\n\nAndroid покажет системный установщик и попросит разрешение на установку из этого приложения.</string>
     <string name="byedpi_install_download">Скачать и установить</string>
-    <string name="byedpi_install_site">Открыть сайт</string>
     <string name="byedpi_install_downloading">Загрузка ByeByeDPI…</string>
     <string name="byedpi_install_progress">Скачано: %1$d%%</string>
     <string name="byedpi_install_failed">Не удалось скачать ByeByeDPI: %1$s</string>
@@ -162,4 +171,6 @@
     <string name="nav_profiles">Профили</string>
     <string name="nav_history">История</string>
     <string name="btn_fix">Исправить</string>
+    <string name="settings_ring_animation">Анимация кольца</string>
+    <string name="settings_ring_animation_hint">Если выключить, кольцо светится, но не движется: батарея тратится меньше.</string>
 </resources>

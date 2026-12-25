@@ -16,6 +16,7 @@ object GitHubReleases {
         val version: String,
         val apks: List<Pair<String, String>>,
         val digests: Map<String, String> = emptyMap(),
+        val notes: String = "",
     ) {
 
         /** Сборка ByeByeDPI: universal, затем arm64-v8a, затем любая. */
@@ -27,6 +28,11 @@ object GitHubReleases {
 
         fun apkNamed(name: String): String =
             apks.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second
+                ?: throw IOException("В релизе нет APK")
+
+        /** Имя APK под процессор телефона; без пометки процессора — первый в релизе. */
+        fun apkNameFor(abi: String): String =
+            (apks.firstOrNull { it.first.contains(abi, ignoreCase = true) } ?: apks.firstOrNull())?.first
                 ?: throw IOException("В релизе нет APK")
 
         fun digestFor(name: String): String? =
@@ -50,11 +56,19 @@ object GitHubReleases {
             val digests = allAssets.associate { asset ->
                 asset.optString("name") to asset.optString("digest")
             }.filterValues { it.isNotBlank() }
-            return Release(version, apks, digests)
+            return Release(version, apks, digests, plainNotes(json.optString("body")))
         } finally {
             connection.disconnect()
         }
     }
+
+    /** Описание релиза без разметки Markdown — для обычного окна. */
+    fun plainNotes(markdown: String): String = markdown.replace("\uFEFF", "").lines()
+        .joinToString("\n") { line ->
+            line.trim().replace(Regex("^#+\\s*"), "").replace(Regex("^[-*]\\s+"), "• ")
+                .replace("**", "").replace("`", "")
+        }
+        .replace(Regex("\n{3,}"), "\n\n").trim().take(1500)
 
     /** Качает во временный файл и переименовывает только целиком скачанный APK. */
     fun download(url: String, target: File, onProgress: (Int) -> Unit) {
