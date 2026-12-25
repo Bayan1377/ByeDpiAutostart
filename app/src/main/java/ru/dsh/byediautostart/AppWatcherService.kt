@@ -13,6 +13,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityWindowInfo
 import android.accessibilityservice.GestureDescription
 import androidx.core.content.ContextCompat
 
@@ -223,6 +224,14 @@ class AppWatcherService : AccessibilityService() {
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** Приложения на экране; пусто — идёт анимация и окон пока не видно. */
+    fun visiblePackages(): List<String> = try {
+        windows.orEmpty().filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .mapNotNull { it.root?.packageName?.toString() }
+    } catch (e: Exception) {
+        emptyList()
     }
 
     private fun activeWindowPackage(): String? = try {

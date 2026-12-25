@@ -96,6 +96,7 @@ class MainActivity : BaseScreenActivity() {
         val (left, right) = columns()
         addRing(left)
         if (!ThemeManager.isNeon(this)) addAutomation(left)
+        addQuietVideo(left)
         addUpdateCard(right)
         addVpnChoice(right)
         addRowCard(
@@ -195,6 +196,58 @@ class MainActivity : BaseScreenActivity() {
             }
         })
         addCard(null, parent).addView(row)
+    }
+
+    private fun addQuietVideo(parent: LinearLayout) {
+        val body = addCard(getString(R.string.quiet_video_title), parent)
+        body.addView(MaterialSwitch(this).apply {
+            text = getString(R.string.quiet_video_switch)
+            isChecked = prefs.quietVideo
+            minHeight = dp(48)
+            setTextColor(color(R.color.text_primary))
+            setOnCheckedChangeListener { _, checked ->
+                prefs.quietVideo = checked
+                QuietVideoService.reload()
+                if (checked && !QuietVideoService.hasAccess(this@MainActivity)) askNotificationAccess()
+                // Перестраиваем карточку, когда переключатель закончит анимацию.
+                body.postDelayed({ if (!isFinishing && !isDestroyed) refresh() }, 300L)
+            }
+        })
+        hint(getString(R.string.quiet_video_hint), body)
+        if (prefs.quietVideo && !QuietVideoService.hasAccess(this)) {
+            hint(getString(R.string.quiet_video_no_access), body)
+            addButton(body, getString(R.string.quiet_video_grant)) { openNotificationAccess() }
+        }
+    }
+
+    private fun askNotificationAccess() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.quiet_video_access_title)
+            .setMessage(R.string.quiet_video_access_text)
+            .setPositiveButton(R.string.action_open_accessibility) { _, _ -> openNotificationAccess() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun openNotificationAccess() {
+        val list = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        val own = if (Build.VERSION.SDK_INT >= 30) {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                QuietVideoService.component(this).flattenToString(),
+            )
+        } else {
+            list
+        }
+        try {
+            startActivity(own)
+        } catch (e: Exception) {
+            try {
+                startActivity(list)
+            } catch (ignored: Exception) {
+                Toast.makeText(this, R.string.quiet_video_no_settings, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun toggleAutomation() {

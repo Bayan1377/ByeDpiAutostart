@@ -63,6 +63,7 @@ object BackupManager {
         val p = Prefs(context)
         ProfileStore.load(context, p)
         AutomationController.reloadMode()
+        QuietVideoService.reload()
         if (p.enabled) WatchdogService.start(context) else WatchdogService.stop(context)
         ScheduleManager.reschedule(context)
         AutomationWidgetProvider.updateAll(context)

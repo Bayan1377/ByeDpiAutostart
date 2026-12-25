@@ -171,6 +171,15 @@
     <string name="nav_profiles">Профили</string>
     <string name="nav_history">История</string>
     <string name="btn_fix">Исправить</string>
+    <string name="quiet_video_service">ByeDPI: молчать во время видео</string>
+    <string name="quiet_video_title">Молчать во время видео</string>
+    <string name="quiet_video_switch">Уведомления без звука и вибрации</string>
+    <string name="quiet_video_hint">Уведомления не приглушают ролик. На паузе звук возвращается, звонки слышны всегда. Работает и без VPN.</string>
+    <string name="quiet_video_no_access">Пока не работает: нет доступа к уведомлениям.</string>
+    <string name="quiet_video_grant">Дать доступ</string>
+    <string name="quiet_video_access_title">Нужен доступ к уведомлениям</string>
+    <string name="quiet_video_access_text">Без него Android не даёт отключить звук уведомлений и узнать, какой плеер играет. Содержимое уведомлений приложение не читает, не хранит и не отправляет.</string>
+    <string name="quiet_video_no_settings">Не удалось открыть настройки доступа к уведомлениям</string>
     <string name="settings_ring_animation">Анимация кольца</string>
     <string name="settings_ring_animation_hint">Если выключить, кольцо светится, но не движется: батарея тратится меньше.</string>
 </resources>

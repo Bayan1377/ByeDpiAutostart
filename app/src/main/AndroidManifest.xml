@@ -83,6 +83,23 @@
         </service>
 
         <service
+            android:name=".QuietVideoService"
+            android:exported="true"
+            android:label="@string/quiet_video_service"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <!-- Сами уведомления не нужны: просим систему их не передавать (Android 12+). -->
+            <meta-data
+                android:name="android.service.notification.default_filter_types"
+                android:value="" />
+            <meta-data
+                android:name="android.service.notification.disabled_filter_types"
+                android:value="conversations|alerting|ongoing|silent" />
+        </service>
+
+        <service
             android:name=".WatchdogService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
