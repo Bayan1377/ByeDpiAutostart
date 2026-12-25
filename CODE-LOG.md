@@ -1566,9 +1566,9 @@ ChecksumTest, ScheduleTest, VersionComparatorTest + byedpi-cert.der.
 - `assembleRelease` — успешно; APK 2 195 543 байта, SHA-256 `8A073334DAAFE5B98DFD90750228822867CF670B1AC86DFA48B1F00EAA290018`.
 - `aapt dump badging`: package `ru.dsh.byediautostart`, versionCode 65, versionName 3.0, minSdk 26, targetSdk 36. Голосовых разрешений/компонентов (RECORD_AUDIO, PocketSphinx, Vosk) в APK нет.
 - `apksigner verify --print-certs`: подпись валидна (v2), SHA-256 сертификата `f8694c1c02d2b7138508248c47de9a0e56db766e9e60dc14846b9ca0119d8231` — совпадает с APK 2.8.
-- USB-подключение: Windows видел ADB Interface (`USB\VID_339B&PID_107D&MI_02`), но adb его не видел — устройство было привязано к WinUSB без Android ADB GUID. В ветку `Device Parameters` добавлен `DeviceInterfaceGUIDs={F72FE0D4-CBCB-407d-8814-9ED673D0DD6B}` (через UAC), устройство перезапущено `pnputil /restart-device`. Телефон появился в adb как `A3SD026522010843`.
+- USB-подключение: Windows видел ADB Interface (`USB\VID_339B&PID_107D&MI_02`), но adb его не видел — устройство было привязано к WinUSB без Android ADB GUID. В ветку `Device Parameters` добавлен `DeviceInterfaceGUIDs={F72FE0D4-CBCB-407d-8814-9ED673D0DD6B}` (через UAC), устройство перезапущено `pnputil /restart-device`. Телефон появился в adb как `<серийный номер>`.
 - На телефоне до установки: `ru.dsh.byediautostart` — 2.8 (versionCode 62), `ru.dsh.byediautostart.test` — 2.10 (versionCode 64, DEBUGGABLE, «2.10 Проба»), также отдельный `ru.dsh.videovoice` (не трогали).
-- Установлено `adb -s A3SD026522010843 install -r ByeDpiAutostart-3.0.apk` поверх 2.8 — `Success` (данные сохранены). После установки `ru.dsh.byediautostart`: versionCode 65, versionName 3.0.
+- Установлено `adb -s <серийный номер> install -r ByeDpiAutostart-3.0.apk` поверх 2.8 — `Success` (данные сохранены). После установки `ru.dsh.byediautostart`: versionCode 65, versionName 3.0.
 - `adb uninstall ru.dsh.byediautostart.test` — `Success`; в `pm list packages | grep byediauto` остался только `ru.dsh.byediautostart`.
 - Служба доступности включена заново: `ru.dsh.byediautostart/ru.dsh.byediautostart.AppWatcherService`, `accessibility_enabled=1`.
 - Запуск 3.0: процесс жив (pid 27639), `topResumedActivity=ru.dsh.byediautostart/.MainActivity`; UI показывает новые разделы «Главная / Профили / История / Настройки», «VPN выключен», «Жду приложение из списка», «Автоматизация · Служба спит · 6 прил.», «VPN для автоматизации · 4 прил. — INCY, остальные — ByeByeDPI».
@@ -1671,7 +1671,7 @@ ChecksumTest, ScheduleTest, VersionComparatorTest + byedpi-cert.der.
 **Проверено перед публикацией.**
 - Модульные тесты: 25/25 (AutomationCore 12, ByeDpiSignature 3, Checksum 2, Schedule 4, VersionComparator 4), 0 ошибок/падений.
 - APK: `aapt2 dump badging` — `ru.dsh.byediautostart`, versionCode 78, versionName 3.1.4, minSdk 26, targetSdk 36; разрешения без `RECORD_AUDIO` (голосовых функций нет). `apksigner verify --print-certs` — V2, сертификат CN=ByeDPI Autostart…, SHA-256 `f8694c1c02d2b7138508248c47de9a0e56db766e9e60dc14846b9ca0119d8231` (тот же, что у 2.8).
-- Телефон HONOR (ADB `A3SD026522010843`): процесс жив, topResumedActivity MainActivity; пройдены экраны Профили, История, Настройки, Главная — без FATAL EXCEPTION в logcat. В настройках есть выбор «Классическая — текущий вид» / «Неон — космический…»; строк «Цвет акцента» и «Прозрачность карточек» нет.
+- Телефон HONOR (ADB `<серийный номер>`): процесс жив, topResumedActivity MainActivity; пройдены экраны Профили, История, Настройки, Главная — без FATAL EXCEPTION в logcat. В настройках есть выбор «Классическая — текущий вид» / «Неон — космический…»; строк «Цвет акцента» и «Прозрачность карточек» нет.
 - Круг в неоне: тап выключает/включает автоматизацию, подписи меняются; после `am force-stop` и повторного запуска сохраняются тема Неон, автоматизация включена, «Служба работает · 4 прил.».
 
 **GitHub-репозиторий `Bayan1377/ByeDpiAutostart`.**
