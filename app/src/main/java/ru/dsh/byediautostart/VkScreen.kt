@@ -1,0 +1,86 @@
+package ru.dsh.byediautostart
+
+import android.graphics.Rect
+import android.os.SystemClock
+import android.util.Log
+import android.view.accessibility.AccessibilityNodeInfo
+
+/**
+ * Что сейчас на экране VK Видео: реклама в ролике, надпись «Лучше без VPN», ошибка видео.
+ * Смотрит только окна VK Видео и только при включённом «VK Видео без рекламы»; ничего не хранит.
+ */
+object VkScreen {
+    private const val TAG = "VkAdFilter"
+    private const val ID = "${VkAdFilter.PACKAGE}:id/"
+    private val AD = listOf("video_ad_title", "video_ad_skip", "video_ad_progress_bar", "video_ad_pip_title")
+    private val ERROR = listOf("error_button", "error_retry")
+
+    private val NOTE = Regex("(без|without) VPN", RegexOption.IGNORE_CASE)
+
+    private var adOn = false
+    private var errors = 0
+    private var skippedAt = 0L
+    private var closedAt = 0L
+
+    fun scan(watcher: AppWatcherService) {
+        val now = SystemClock.elapsedRealtime()
+        var ad = false
+        var error = false
+        try {
+            for (root in watcher.roots(VkAdFilter.PACKAGE)) {
+                if (AD.any { root.shown(it) != null }) ad = true
+                skipAd(root, now)
+                closeVpnNote(watcher, root, now)
+                if (ERROR.any { root.shown(it) != null }) error = true
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Экран не прочитан: ${e.message}")
+        }
+        // Ошибка мелькает и при обычной загрузке, поэтому верим ей не сразу.
+        errors = if (error) errors + 1 else 0
+        if (errors >= 4) VkAdFilterService.learning?.broken(now)
+        VkAdFilterService.learning?.let { if (ad) it.ad(!adOn, now) else it.quiet(now) }
+        if (ad && !adOn) Log.i(TAG, "На экране реклама")
+        adOn = ad
+    }
+
+    private fun skipAd(root: AccessibilityNodeInfo, now: Long) {
+        if (now - skippedAt < 2_000L) return
+        val button = root.shown("video_ad_skip") ?: return
+        if (!AdLearner.canSkip(texts(button))) return
+        val target = generateSequence(button) { it.parent }.take(3).firstOrNull { it.isClickable && it.isEnabled } ?: return
+        if (target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            skippedAt = now
+            Log.i(TAG, "Нажато «Пропустить»")
+        }
+    }
+
+    /** Кнопка в надписи ведёт в настройки, поэтому её не нажимаем, а смахиваем саму надпись. */
+    private fun closeVpnNote(watcher: AppWatcherService, root: AccessibilityNodeInfo, now: Long) {
+        if (now - closedAt < 1_200L) return
+        // Ролик с такими же словами в названии не трогаем: нужна именно всплывающая надпись.
+        val note = root.findAccessibilityNodeInfosByText("VPN").asSequence()
+            .filter { it.isVisibleToUser && NOTE.containsMatchIn(it.text ?: "") }
+            .mapNotNull { text -> generateSequence(text) { it.parent }.take(6).firstOrNull(::isNote) }
+            .firstOrNull() ?: return
+        closedAt = now
+        val dismissed = note.actionList.any { it.id == AccessibilityNodeInfo.ACTION_DISMISS } &&
+            note.performAction(AccessibilityNodeInfo.ACTION_DISMISS)
+        if (!dismissed) watcher.swipeDown(Rect().also(note::getBoundsInScreen))
+        Log.i(TAG, "Закрыта надпись про VPN")
+    }
+
+    /** Всплывающая надпись целиком: в ней же кнопка «Открыть настройки». */
+    private fun isNote(node: AccessibilityNodeInfo) = texts(node).let { all ->
+        all.size <= 8 && all.any { it.equals("Открыть настройки", true) || it.equals("Open settings", true) }
+    }
+
+    private fun AccessibilityNodeInfo.shown(id: String) =
+        findAccessibilityNodeInfosByViewId(ID + id).firstOrNull { it.isVisibleToUser }
+
+    private fun texts(node: AccessibilityNodeInfo, depth: Int = 0): List<String> {
+        val own = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
+        if (depth > 6) return own
+        return own + (0 until node.childCount).flatMap { i -> node.getChild(i)?.let { texts(it, depth + 1) }.orEmpty() }
+    }
+}

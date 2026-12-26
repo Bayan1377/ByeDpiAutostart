@@ -55,6 +55,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_QUIET_VIDEO, false)
         set(value) = sp.edit().putBoolean(KEY_QUIET_VIDEO, value).apply()
 
+    /** Убирать рекламу в VK Видео. Нужно разрешение на VPN, поэтому по умолчанию выключено. */
+    var vkNoAds: Boolean
+        get() = sp.getBoolean(KEY_VK_NO_ADS, false)
+        set(value) = sp.edit().putBoolean(KEY_VK_NO_ADS, value).apply()
+
     /** Выбор VPN: auto / byedpi / custom. */
     var vpnMode: String
         get() = sp.getString(KEY_VPN_MODE, VPN_MODE_AUTO) ?: VPN_MODE_AUTO
@@ -213,6 +218,7 @@ class Prefs(context: Context) {
     private const val KEY_THEME_STYLE = "theme_style"
     private const val KEY_RING_ANIMATION = "ring_animation"
         private const val KEY_QUIET_VIDEO = "quiet_video"
+        private const val KEY_VK_NO_ADS = "vk_no_ads"
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
         private const val KEY_LAST_BYE_DPI_PROMPT = "last_byedpi_prompt"
         private const val KEY_LATEST_VERSION = "latest_version"

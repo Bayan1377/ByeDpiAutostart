@@ -64,6 +64,7 @@ object BackupManager {
         ProfileStore.load(context, p)
         AutomationController.reloadMode()
         QuietVideoService.reload()
+        VkAdFilter.reload(context)
         if (p.enabled) WatchdogService.start(context) else WatchdogService.stop(context)
         ScheduleManager.reschedule(context)
         AutomationWidgetProvider.updateAll(context)

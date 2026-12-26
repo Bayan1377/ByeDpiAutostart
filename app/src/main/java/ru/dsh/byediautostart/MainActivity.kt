@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.net.Uri
+import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -19,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
@@ -97,6 +99,7 @@ class MainActivity : BaseScreenActivity() {
         addRing(left)
         if (!ThemeManager.isNeon(this)) addAutomation(left)
         addQuietVideo(left)
+        addVkNoAds(left)
         addUpdateCard(right)
         addVpnChoice(right)
         addRowCard(
@@ -218,6 +221,48 @@ class MainActivity : BaseScreenActivity() {
             hint(getString(R.string.quiet_video_no_access), body)
             addButton(body, getString(R.string.quiet_video_grant)) { openNotificationAccess() }
         }
+    }
+
+    private val vpnConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (it.resultCode == RESULT_OK) setVkNoAds(true)
+        refresh()
+    }
+
+    private fun addVkNoAds(parent: LinearLayout) {
+        if (packageManager.getLaunchIntentForPackage(VkAdFilter.PACKAGE) == null) return
+        val body = addCard(getString(R.string.vk_ads_title), parent)
+        body.addView(MaterialSwitch(this).apply {
+            text = getString(R.string.vk_ads_switch)
+            isChecked = prefs.vkNoAds
+            minHeight = dp(48)
+            setTextColor(color(R.color.text_primary))
+            setOnCheckedChangeListener { _, checked -> if (checked) askVpnConsent() else setVkNoAds(false) }
+        })
+        hint(getString(R.string.vk_ads_hint), body)
+        if (prefs.vkNoAds && VkAdFilterService.noConsent) {
+            hint(getString(R.string.vk_ads_no_access), body)
+            addButton(body, getString(R.string.quiet_video_grant)) { askVpnConsent() }
+        }
+    }
+
+    /** Разрешение на VPN Android спрашивает один раз. */
+    private fun askVpnConsent() {
+        val ask = VpnService.prepare(this)
+        if (ask == null) {
+            setVkNoAds(true)
+            return
+        }
+        try {
+            vpnConsent.launch(ask)
+        } catch (e: Exception) {
+            Toast.makeText(this, R.string.vk_ads_no_dialog, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun setVkNoAds(on: Boolean) {
+        prefs.vkNoAds = on
+        if (on) VkAdFilterService.noConsent = false
+        VkAdFilter.reload(this)
     }
 
     private fun askNotificationAccess() {

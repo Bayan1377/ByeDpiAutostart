@@ -33,15 +33,6 @@ class ProfilesActivity : BaseScreenActivity() {
             (layoutParams as ViewGroup.MarginLayoutParams).apply { topMargin = 0; bottomMargin = dp(12) }
         }
 
-        val delay = addCard("Когда выключать VPN", right)
-        hint("После выхода из приложения, для активного профиля", delay)
-        delayChoices(delay, prefs.shutdownDelayMs) { ms ->
-            prefs.shutdownDelayMs = ms
-            saveCurrent()
-            AutomationController.reloadSettings()
-            refresh()
-        }
-
         addRowCard(R.drawable.ic_history, "Расписание", scheduleSummary(profiles), right) {
             startActivity(Intent(this, ScheduleActivity::class.java))
         }

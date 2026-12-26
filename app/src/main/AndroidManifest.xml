@@ -100,6 +100,19 @@
         </service>
 
         <service
+            android:name=".VkAdFilterService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <!-- Фильтр нужен, только пока открыто VK Видео: постоянным VPN его делать нельзя. -->
+            <meta-data
+                android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
+                android:value="false" />
+        </service>
+
+        <service
             android:name=".WatchdogService"
             android:exported="false"
             android:foregroundServiceType="specialUse">

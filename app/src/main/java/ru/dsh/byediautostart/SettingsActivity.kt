@@ -53,6 +53,7 @@ class SettingsActivity : BaseScreenActivity() {
     override fun refresh() {
         contentView.removeAllViews()
         val (left, right) = columns()
+        buildDelaySection(left)
         buildScreenSection(left)
         buildVpnSection(left)
         buildDataSection(left)
@@ -77,6 +78,18 @@ class SettingsActivity : BaseScreenActivity() {
     override fun onPause() {
         super.onPause()
         ProfileStore.syncCurrent(this, prefs)
+    }
+
+    /** Общая задержка активного профиля; у остальных профилей она меняется в их редакторе. */
+    private fun buildDelaySection(parent: LinearLayout) {
+        val body = addCard("Когда выключать VPN", parent)
+        hint("После выхода из приложения. Для профиля «${ProfileStore.activeName(this, prefs)}».", body)
+        delayChoices(body, prefs.shutdownDelayMs) { ms ->
+            prefs.shutdownDelayMs = ms
+            ProfileStore.syncCurrent(this, prefs)
+            AutomationController.reloadSettings()
+            refresh()
+        }
     }
 
     private fun buildScreenSection(parent: LinearLayout) {

@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">ByeDPI Автозапуск</string>
     <string name="accessibility_label">ByeDPI Автозапуск</string>
-    <string name="accessibility_description">Следит, какое приложение открыто, чтобы включать и выключать ByeByeDPI. Содержимое экрана не читается.</string>
+    <string name="accessibility_description">Следит, какое приложение открыто, чтобы включать и выключать ByeByeDPI. Содержимое экрана не читается, кроме VK Видео при включённом «VK Видео без рекламы»: там ищутся только реклама, «Пропустить», надпись про VPN и ошибка видео. Ничего не хранится и не отправляется.</string>
 
     <string name="vpn_short_on">включён</string>
     <string name="vpn_short_off">выключен</string>
@@ -179,6 +179,11 @@
     <string name="quiet_video_grant">Дать доступ</string>
     <string name="quiet_video_access_title">Нужен доступ к уведомлениям</string>
     <string name="quiet_video_access_text">Без него Android не даёт отключить звук уведомлений и узнать, какой плеер играет. Содержимое уведомлений приложение не читает, не хранит и не отправляет.</string>
+    <string name="vk_ads_title">VK Видео без рекламы</string>
+    <string name="vk_ads_switch">Убирать рекламу в роликах</string>
+    <string name="vk_ads_hint">Пока открыто VK Видео, включается фильтр и горит значок VPN. Новую рекламу находит и закрывает сам, «Пропустить» и надпись «Лучше без VPN» убирает за вас. Рекламу, вставленную самим автором, не убирает. Если работает другой VPN, фильтр ждёт.</string>
+    <string name="vk_ads_no_access">Пока не работает: нет разрешения на VPN.</string>
+    <string name="vk_ads_no_dialog">Не удалось открыть запрос разрешения на VPN</string>
     <string name="quiet_video_no_settings">Не удалось открыть настройки доступа к уведомлениям</string>
     <string name="settings_ring_animation">Анимация кольца</string>
     <string name="settings_ring_animation_hint">Если выключить, кольцо светится, но не движется: батарея тратится меньше.</string>

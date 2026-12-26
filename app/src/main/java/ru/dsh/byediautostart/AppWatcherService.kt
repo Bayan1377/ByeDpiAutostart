@@ -8,11 +8,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Path
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.accessibilityservice.GestureDescription
 import androidx.core.content.ContextCompat
@@ -32,9 +34,15 @@ class AppWatcherService : AccessibilityService() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> AutomationController.onScreenOff()
+                Intent.ACTION_SCREEN_OFF -> {
+                    AutomationController.onScreenOff()
+                    VkAdFilter.onScreenOff(this@AppWatcherService)
+                }
                 Intent.ACTION_SCREEN_ON -> AutomationController.onScreenOn()
-                Intent.ACTION_USER_PRESENT -> AutomationController.onUserPresent()
+                Intent.ACTION_USER_PRESENT -> {
+                    AutomationController.onUserPresent()
+                    VkAdFilter.reload(this@AppWatcherService)
+                }
             }
         }
     }
@@ -112,6 +120,7 @@ class AppWatcherService : AccessibilityService() {
                 val pkg = e.packageName?.toString() ?: return
                 if (pkg.isBlank()) return
                 deliverForeground(pkg, allowVisibleTarget = true)
+                VkAdFilter.onWindows(this, pkg)
             }
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
                 // YouTube/другое целевое приложение может быть в плавающем или PiP-окне,
@@ -126,6 +135,7 @@ class AppWatcherService : AccessibilityService() {
                         deliverForeground(active, allowVisibleTarget = false)
                     }
                 }
+                VkAdFilter.onWindows(this, null)
             }
         }
     }
@@ -234,6 +244,25 @@ class AppWatcherService : AccessibilityService() {
         emptyList()
     }
 
+    fun roots(pkg: String): List<AccessibilityNodeInfo> = try {
+        windows.orEmpty().mapNotNull { it.root }.filter { it.packageName?.toString() == pkg }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    /** Смахнуть вниз то, что занимает [area]. */
+    fun swipeDown(area: Rect): Boolean {
+        if (area.isEmpty) return false
+        val x = area.exactCenterX()
+        val path = Path().apply {
+            moveTo(x, area.exactCenterY())
+            lineTo(x, area.exactCenterY() + area.height() * 2)
+        }
+        return dispatchGesture(
+            GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0L, 150L)).build(), null, null,
+        )
+    }
+
     private fun activeWindowPackage(): String? = try {
         windows.orEmpty().firstOrNull { it.isActive }?.root?.packageName?.toString()
     } catch (e: Exception) {
@@ -269,6 +298,7 @@ class AppWatcherService : AccessibilityService() {
             screenReceiverRegistered = false
         }
         AutomationController.onWatcherDisabled()
+        VkAdFilter.onScreenOff(this)
     }
 
     companion object {

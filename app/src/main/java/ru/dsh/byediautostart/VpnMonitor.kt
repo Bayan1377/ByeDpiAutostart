@@ -8,6 +8,7 @@ import android.net.NetworkRequest
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 
 /** Состояние системного VPN; [onChange] приходит на главном потоке, когда VPN появился или пропал. */
 class VpnMonitor(context: Context, private val onChange: (() -> Unit)? = null) {
@@ -40,6 +41,7 @@ class VpnMonitor(context: Context, private val onChange: (() -> Unit)? = null) {
         }
     }
 
+    /** Работает ли чужой VPN; свой фильтр рекламы VK Видео не считается. */
     fun isVpnUp(): Boolean = detect()
 
     /** UID приложения, которое сейчас держит VPN-сеть (Android 10+). */
@@ -58,12 +60,15 @@ class VpnMonitor(context: Context, private val onChange: (() -> Unit)? = null) {
         }
     }
 
+    private fun isOwn(caps: NetworkCapabilities): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) caps.ownerUid == Process.myUid() else VkAdFilterService.running
+
     private fun detect(): Boolean {
         val manager = cm ?: return false
         return try {
             manager.allNetworks.any { network ->
-                manager.getNetworkCapabilities(network)
-                    ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+                val caps = manager.getNetworkCapabilities(network)
+                caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true && !isOwn(caps)
             }
         } catch (e: Exception) {
             false
