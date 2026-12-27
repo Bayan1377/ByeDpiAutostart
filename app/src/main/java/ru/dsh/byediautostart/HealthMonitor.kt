@@ -30,7 +30,7 @@ object HealthMonitor {
     private const val ALERT_COOLDOWN_MS = 10 * 60_000L
     private const val FAILURES_TO_ALERT = 3
     private const val RETRY_MS = 5_000L
-    private const val STARTUP_MS = 15_000L
+    const val STARTUP_MS = 15_000L
     private val STARTUP_CHECK = Any()
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -85,6 +85,10 @@ object HealthMonitor {
         alertNoInternet(context.applicationContext)
     }
 
+    /** Программа только запустилась, и система ещё подключает включённую службу: тревога была бы ложной. */
+    fun isServiceConnecting(context: Context): Boolean =
+        SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime() < STARTUP_MS && AppWatcherService.isEnabled(context)
+
     fun onPermissions(context: Context, accessibilityEnabled: Boolean, automationEnabled: Boolean) {
         val app = context.applicationContext
         if (accessibilityEnabled) {
@@ -94,8 +98,7 @@ object HealthMonitor {
         }
         if (!automationEnabled) return
         val now = SystemClock.elapsedRealtime()
-        if (now - Process.getStartElapsedRealtime() < STARTUP_MS && AppWatcherService.isEnabled(app)) {
-            // Программа только запустилась, и система ещё подключает службу: тревога была бы ложной.
+        if (isServiceConnecting(app)) {
             mainHandler.removeCallbacksAndMessages(STARTUP_CHECK)
             mainHandler.postAtTime({
                 onPermissions(app, AppWatcherService.isOperational(app), Prefs(app).enabled)
@@ -135,7 +138,7 @@ object HealthMonitor {
                         ) {
                             lastStrategyAlertAt = SystemClock.elapsedRealtime()
                             strategyAlerted = true
-                            Notifications.alertStrategy(context)
+                            Notifications.alertStrategy(context, AutomationController.workingProvider())
                         }
                     }
 

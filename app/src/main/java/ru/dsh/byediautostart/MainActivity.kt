@@ -65,6 +65,8 @@ class MainActivity : BaseScreenActivity() {
         }
     }
 
+    private val accessibilityPrompt = Runnable { maybePromptAccessibility() }
+
     override fun onScreenReady() {
         AutomationController.attach(this)
         prefs = Prefs(this)
@@ -90,6 +92,7 @@ class MainActivity : BaseScreenActivity() {
 
     override fun onPause() {
         handler.removeCallbacks(statusTicker)
+        handler.removeCallbacks(accessibilityPrompt)
         ProfileStore.syncCurrent(this, prefs)
         super.onPause()
     }
@@ -642,6 +645,11 @@ class MainActivity : BaseScreenActivity() {
         if (!prefs.enabled || AppWatcherService.isOperational(this)) return
         val version = appVersionName()
         if (prefs.lastAccessibilityPromptVersion == version) return
+        if (HealthMonitor.isServiceConnecting(this)) {
+            handler.removeCallbacks(accessibilityPrompt)
+            handler.postDelayed(accessibilityPrompt, HealthMonitor.STARTUP_MS)
+            return
+        }
         showAccessibilityDialog()
     }
 

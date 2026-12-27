@@ -2,16 +2,13 @@ package ru.dsh.byediautostart
 
 import android.app.Activity
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -54,6 +51,7 @@ object AppUpdateDownloader {
 
     /** Установленный APK больше не нужен, а VPN весит до 100 МБ. */
     fun deleteOld(context: Context) {
+        if (DownloadWindow.isOpen) return
         val apk = apkFile(context)
         if (apk.lastModified() < System.currentTimeMillis() - 24 * 60 * 60 * 1000L) apk.delete()
     }
@@ -66,19 +64,16 @@ object AppUpdateDownloader {
             Toast.makeText(activity, R.string.byedpi_install_busy, Toast.LENGTH_SHORT).show()
             return
         }
+        val app = activity.applicationContext
         val cancelled = AtomicBoolean(false)
-        val dialog = MaterialAlertDialogBuilder(activity)
-            .setTitle(texts.downloading)
-            .setMessage(activity.getString(R.string.byedpi_install_progress, 0))
-            .setPositiveButton(texts.button, null)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setOnDismissListener { cancelled.set(true) }
-            .create()
-        dialog.setCanceledOnTouchOutside(false)
-        dialog.show()
-        dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = false
+        val window = DownloadWindow(
+            texts.downloading,
+            app.getString(R.string.byedpi_install_progress, 0),
+            app.getString(texts.button),
+        ) { cancelled.set(true) }
+        window.show(activity)
 
-        val apk = apkFile(activity)
+        val apk = apkFile(app)
         Thread {
             try {
                 val from = source()
@@ -86,26 +81,17 @@ object AppUpdateDownloader {
                 if (!isValid(apk, from.sha256)) {
                     GitHubReleases.download(from.url, apk) { percent ->
                         if (cancelled.get()) throw IOException("отменено")
-                        onUi(activity, dialog) {
-                            dialog.setMessage(activity.getString(R.string.byedpi_install_progress, percent))
-                        }
+                        window.progress(app.getString(R.string.byedpi_install_progress, percent))
                     }
                     if (!isValid(apk, from.sha256)) {
                         apk.delete()
                         throw IOException("контрольная сумма не совпала")
                     }
                 }
-                onUi(activity, dialog) { showReady(activity, dialog, apk, texts) }
+                window.ready(texts.readyTitle, texts.ready) { install(it, apk) }
             } catch (e: Exception) {
                 Log.w(TAG, "download failed", e)
-                onUi(activity, dialog) {
-                    dialog.dismiss()
-                    Toast.makeText(
-                        activity,
-                        activity.getString(R.string.app_update_failed, e.message ?: ""),
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
+                window.fail(app.getString(R.string.app_update_failed, e.message ?: ""))
             } finally {
                 busy.set(false)
             }
@@ -114,23 +100,6 @@ object AppUpdateDownloader {
 
     private fun isValid(apk: File, sha256: String): Boolean =
         apk.exists() && Checksum.matches(sha256, Checksum.sha256Hex(apk))
-
-    private fun showReady(activity: Activity, dialog: AlertDialog, apk: File, texts: Texts) {
-        dialog.setTitle(texts.readyTitle)
-        dialog.setMessage(texts.ready)
-        // Свой обработчик не закрывает окно: после выдачи разрешения кнопку нажимают ещё раз.
-        dialog.getButton(DialogInterface.BUTTON_POSITIVE).apply {
-            isEnabled = true
-            setOnClickListener { install(activity, apk) }
-        }
-    }
-
-    /** Экран могли закрыть, пока шло скачивание: тогда диалог трогать нельзя — упадёт. */
-    private fun onUi(activity: Activity, dialog: AlertDialog, block: () -> Unit) {
-        activity.runOnUiThread {
-            if (!activity.isFinishing && !activity.isDestroyed && dialog.isShowing) block()
-        }
-    }
 
     private fun install(activity: Activity, apk: File) {
         val allowed = activity.packageManager.canRequestPackageInstalls()

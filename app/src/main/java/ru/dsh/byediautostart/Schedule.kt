@@ -17,7 +17,24 @@ data class ScheduleRule(
     val startMinute: Int,
     val endMinute: Int,
     val profileId: String,
-)
+) {
+    /** Одной строкой — чтобы незаконченное правило пережило пересоздание экрана. */
+    fun toDraft(): String = "$daysMask|$startMinute|$endMinute|$id|$profileId"
+
+    companion object {
+        fun fromDraft(text: String): ScheduleRule? {
+            val parts = text.split('|', limit = 5)
+            if (parts.size != 5) return null
+            return ScheduleRule(
+                id = parts[3],
+                daysMask = parts[0].toIntOrNull() ?: return null,
+                startMinute = parts[1].toIntOrNull() ?: return null,
+                endMinute = parts[2].toIntOrNull() ?: return null,
+                profileId = parts[4],
+            )
+        }
+    }
+}
 
 object ScheduleManager {
     private const val KEY_RULES = "schedule_rules_json"

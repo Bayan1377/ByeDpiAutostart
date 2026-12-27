@@ -36,6 +36,7 @@ class AlertsAdapter(
         if (ThemeManager.isNeon(parent.context)) binding.root.apply {
             strokeWidth = 0
             background = Glass.card()
+            Face.apply(this) // карточки, созданные при прокрутке, общий обход экрана не видит
         }
         return Holder(binding)
     }

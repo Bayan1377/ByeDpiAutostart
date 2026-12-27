@@ -60,4 +60,15 @@ class ScheduleTest {
         assertTrue(next!! > now)
         assertTrue(next <= now + 25 * 60 * 60 * 1000L)
     }
+
+    @Test
+    fun `черновик правила восстанавливается без потерь`() {
+        val drafts = listOf(workdayEvening, overnight, ScheduleRule("3", 0, 0, 0, "имя|с чертой"))
+        drafts.forEach { assertEquals(it, ScheduleRule.fromDraft(it.toDraft())) }
+    }
+
+    @Test
+    fun `испорченный черновик не открывает окно`() {
+        listOf("", "1|2|3", "x|480|1080|id|work").forEach { assertEquals(null, ScheduleRule.fromDraft(it)) }
+    }
 }

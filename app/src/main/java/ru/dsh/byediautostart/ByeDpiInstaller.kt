@@ -52,50 +52,31 @@ object ByeDpiInstaller {
             return
         }
 
-        val progress = MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.byedpi_install_downloading)
-            .setMessage(activity.getString(R.string.byedpi_install_progress, 0))
-            .setCancelable(false)
-            .create()
-        progress.show()
+        val app = activity.applicationContext
+        val window = DownloadWindow(
+            app.getString(R.string.byedpi_install_downloading),
+            app.getString(R.string.byedpi_install_progress, 0),
+        )
+        window.show(activity)
 
         executor.execute {
             try {
                 // Каждый раз качаем заново во внутренний кэш: туда не может подложить файл другое приложение.
-                val file = File(activity.cacheDir, "byedpi/byedpi-install.apk")
+                val file = File(app.cacheDir, "byedpi/byedpi-install.apk")
                 GitHubReleases.download(GitHubReleases.latest(REPO).preferredApk(), file) { percent ->
-                    onUi(activity) {
-                        progress.setMessage(activity.getString(R.string.byedpi_install_progress, percent))
-                    }
+                    window.progress(app.getString(R.string.byedpi_install_progress, percent))
                 }
-                if (!ByeDpiClient.isGenuineApk(activity, file)) {
+                if (!ByeDpiClient.isGenuineApk(app, file)) {
                     file.delete()
                     throw IOException(NOT_GENUINE)
                 }
                 busy.set(false)
-                onUi(activity) {
-                    progress.dismiss()
-                    install(activity, file)
-                }
+                window.finish { install(it, file) }
             } catch (e: Exception) {
                 Log.w(TAG, "download failed", e)
                 busy.set(false)
-                onUi(activity) {
-                    progress.dismiss()
-                    Toast.makeText(
-                        activity,
-                        activity.getString(R.string.byedpi_install_failed, e.message ?: ""),
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
+                window.fail(app.getString(R.string.byedpi_install_failed, e.message ?: ""))
             }
-        }
-    }
-
-    /** Экран могли закрыть, пока шло скачивание: тогда диалог трогать нельзя — упадёт. */
-    private fun onUi(activity: Activity, block: () -> Unit) {
-        activity.runOnUiThread {
-            if (!activity.isFinishing && !activity.isDestroyed) block()
         }
     }
 

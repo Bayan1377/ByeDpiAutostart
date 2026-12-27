@@ -157,6 +157,12 @@ abstract class BaseScreenActivity : AppCompatActivity() {
             return
         }
         refresh()
+        DownloadWindow.attachAll(this)
+    }
+
+    override fun onDestroy() {
+        DownloadWindow.detachAll(this)
+        super.onDestroy()
     }
 
     protected open fun onScreenReady() = Unit

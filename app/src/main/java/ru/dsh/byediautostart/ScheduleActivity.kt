@@ -5,6 +5,7 @@ import android.content.DialogInterface
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.CheckBox
@@ -15,6 +16,7 @@ import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import java.util.Calendar
@@ -26,11 +28,32 @@ import java.util.UUID
 class ScheduleActivity : BaseScreenActivity() {
     override val screenTitle: String = "Расписание"
     private lateinit var prefs: Prefs
+    private var ruleDialog: AlertDialog? = null
+    private var timeDialog: TimePickerDialog? = null
+    /** Что сейчас введено в открытом окне правила; null — окно закрыто. */
+    private var ruleDraft: (() -> ScheduleRule)? = null
     private val dayNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
 
     override fun onScreenReady() {
         prefs = Prefs(this)
         refresh()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        ruleDraft?.let { outState.putString(KEY_DRAFT, it().toDraft()) }
+    }
+
+    /** Телефон сложили или повернули: открываем окно правила снова, с тем же содержимым. */
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        super.onRestoreInstanceState(savedInstanceState)
+        savedInstanceState.getString(KEY_DRAFT)?.let { ScheduleRule.fromDraft(it) }?.let { editRule(it) }
+    }
+
+    override fun onDestroy() {
+        timeDialog?.dismiss()
+        ruleDialog?.dismiss()
+        super.onDestroy()
     }
 
     override fun refresh() {
@@ -52,7 +75,9 @@ class ScheduleActivity : BaseScreenActivity() {
                 "но не включает и не выключает ручной VPN.",
             contentView,
         )
-        addButton(contentView, "Добавить правило") { editRule(null) }
+        addButton(contentView, "Добавить правило") {
+            editRule(ScheduleRule(UUID.randomUUID().toString(), 0x7f, 8 * 60, 18 * 60, ProfileStore.DEFAULT_ID))
+        }
         val rules = ScheduleManager.load(this)
         if (prefs.scheduleEnabled) {
             val next = ScheduleManager.nextBoundary(rules, System.currentTimeMillis())
@@ -118,8 +143,8 @@ class ScheduleActivity : BaseScreenActivity() {
         else SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(millis))
     }
 
-    private fun editRule(existing: ScheduleRule?) {
-        val rule = existing ?: ScheduleRule(UUID.randomUUID().toString(), 0x7f, 8 * 60, 18 * 60, ProfileStore.DEFAULT_ID)
+    private fun editRule(rule: ScheduleRule) {
+        val isNew = ScheduleManager.load(this).none { it.id == rule.id }
         var daysMask = rule.daysMask
         var start = rule.startMinute
         var end = rule.endMinute
@@ -160,7 +185,8 @@ class ScheduleActivity : BaseScreenActivity() {
         val startButton = button("Начало: ${timeLabel(start)}") {}
         val endButton = button("Конец: ${timeLabel(end)}") {}
         fun pickTime(initial: Int, onPicked: (Int) -> Unit) {
-            TimePickerDialog(ctx, { _, h, m -> onPicked(h * 60 + m) }, initial / 60, initial % 60, true).show()
+            timeDialog = TimePickerDialog(ctx, { _, h, m -> onPicked(h * 60 + m) }, initial / 60, initial % 60, true)
+                .also { it.show() }
         }
         startButton.setOnClickListener {
             pickTime(start) {
@@ -194,11 +220,17 @@ class ScheduleActivity : BaseScreenActivity() {
         layout.addView(group)
 
         val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(if (existing == null) "Новое правило" else "Изменить правило")
+            .setTitle(if (isNew) "Новое правило" else "Изменить правило")
             .setView(ScrollView(this).apply { addView(layout) })
             .setPositiveButton("Сохранить", null)
             .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener {
+                ruleDialog = null
+                ruleDraft = null
+            }
             .show()
+        ruleDialog = dialog
+        ruleDraft = { ScheduleRule(rule.id, daysMask, start, end, profileId) }
         // Свой обработчик: без дней окно остаётся открытым, введённое не теряется.
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
             if (daysMask == 0) {
@@ -221,5 +253,9 @@ class ScheduleActivity : BaseScreenActivity() {
         ScheduleManager.save(this, list)
         if (prefs.scheduleEnabled) ScheduleManager.reschedule(this) else ScheduleManager.cancelAlarm(this)
         refresh()
+    }
+
+    private companion object {
+        const val KEY_DRAFT = "rule_draft"
     }
 }

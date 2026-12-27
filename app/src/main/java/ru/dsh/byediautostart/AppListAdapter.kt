@@ -48,6 +48,8 @@ class AppListAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val binding = ItemAppBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        // Строки, созданные при прокрутке, общий обход экрана не видит.
+        if (ThemeManager.isNeon(parent.context)) Face.apply(binding.root)
         return Holder(binding)
     }
 

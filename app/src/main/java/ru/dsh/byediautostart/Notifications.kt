@@ -11,6 +11,7 @@ import android.media.RingtoneManager
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import ru.dsh.byediautostart.AutomationController.Provider
 
 object Notifications {
 
@@ -69,25 +70,21 @@ object Notifications {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    fun alertVpn(context: Context) {
-        val title = context.getString(R.string.notif_problem_title)
-        val text = context.getString(R.string.notif_problem_text)
+    fun alertVpn(context: Context, vpn: Provider) {
+        val title = context.getString(R.string.notif_problem_title, vpn.title)
+        val text = context.getString(R.string.notif_problem_text, vpn.title)
         AlertLog.add(context, "vpn", title, text)
-        var builder = alertBase(context, title, text)
-        byeDpiPending(context)?.let {
-            builder = builder.addAction(R.drawable.ic_notification, context.getString(R.string.action_open_byedpi), it)
-        }
+        val builder = alertBase(context, title, text)
+        addOpenVpn(context, builder, vpn)
         notify(context, ID_VPN, builder.build())
     }
 
-    fun alertStopProblem(context: Context) {
-        val title = context.getString(R.string.notif_stop_problem_title)
-        val text = context.getString(R.string.notif_stop_problem_text)
+    fun alertStopProblem(context: Context, vpn: Provider) {
+        val title = context.getString(R.string.notif_stop_problem_title, vpn.title)
+        val text = context.getString(R.string.notif_stop_problem_text, vpn.title)
         AlertLog.add(context, "stop", title, text)
-        var builder = alertBase(context, title, text)
-        byeDpiPending(context)?.let {
-            builder = builder.addAction(R.drawable.ic_notification, context.getString(R.string.action_open_byedpi), it)
-        }
+        val builder = alertBase(context, title, text)
+        addOpenVpn(context, builder, vpn)
         notify(context, ID_STOP, builder.build())
     }
 
@@ -117,14 +114,12 @@ object Notifications {
         notify(context, ID_NO_INTERNET, builder.build())
     }
 
-    fun alertStrategy(context: Context) {
+    fun alertStrategy(context: Context, vpn: Provider) {
         val title = context.getString(R.string.notif_strategy_title)
         val text = context.getString(R.string.notif_strategy_text)
         AlertLog.add(context, "strategy", title, text)
-        var builder = alertBase(context, title, text)
-        byeDpiPending(context)?.let {
-            builder = builder.addAction(R.drawable.ic_notification, context.getString(R.string.action_open_byedpi), it)
-        }
+        val builder = alertBase(context, title, text)
+        addOpenVpn(context, builder, vpn)
         notify(context, ID_STRATEGY, builder.build())
     }
 
@@ -194,21 +189,34 @@ object Notifications {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun byeDpiPending(context: Context): PendingIntent? {
-        val pkg = ByeDpiClient.findPackage(context) ?: return null
-        val intent = Intent()
-            .setComponent(ComponentName(pkg, "$pkg.activities.MainActivity"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return try {
-            PendingIntent.getActivity(
-                context,
-                20,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+    /** Кнопка «Открыть …» для VPN, о котором уведомление. Чей он, неизвестно — кнопки нет. */
+    private fun addOpenVpn(context: Context, builder: NotificationCompat.Builder, vpn: Provider) {
+        val pending = try {
+            openVpnIntent(context, vpn)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let {
+                PendingIntent.getActivity(
+                    context,
+                    20,
+                    it,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
         } catch (e: Exception) {
             null
-        }
+        } ?: return
+        builder.addAction(R.drawable.ic_notification, context.getString(R.string.action_open_vpn, vpn.title), pending)
+    }
+
+    private fun openVpnIntent(context: Context, vpn: Provider): Intent? {
+        val pkg = when (vpn) {
+            Provider.NONE -> null
+            Provider.BYEDPI -> ByeDpiClient.findPackage(context)
+            Provider.PRIZRAK -> PrizrakClient.PACKAGE
+            Provider.INCY -> IncyClient.PACKAGE
+            Provider.HAPP -> HappClient.findPackage(context)
+            Provider.HAPP_PLUS -> HappPlusClient.PACKAGE
+        } ?: return null
+        if (vpn == Provider.BYEDPI) return Intent().setComponent(ComponentName(pkg, "$pkg.activities.MainActivity"))
+        return context.packageManager.getLaunchIntentForPackage(pkg)
     }
 
     private fun settingsIntent(context: Context, action: String, requestCode: Int): PendingIntent =

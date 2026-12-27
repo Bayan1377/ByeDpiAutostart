@@ -100,18 +100,18 @@
     <string name="notif_channel_alerts">Важные проблемы</string>
     <string name="notif_running_title">Автозапуск ByeDPI работает</string>
     <string name="notif_running_text">VPN: %1$s</string>
-    <string name="notif_problem_title">ByeByeDPI не запускается</string>
-    <string name="notif_problem_text">Откройте ByeByeDPI и разрешите подключение VPN, затем вернитесь в приложение.</string>
-    <string name="notif_stop_problem_title">ByeByeDPI не выключается</string>
-    <string name="notif_stop_problem_text">Проверьте «Always-on VPN» и остановите ByeByeDPI вручную.</string>
+    <string name="notif_problem_title">%1$s не запускается</string>
+    <string name="notif_problem_text">Откройте %1$s и разрешите подключение VPN, затем вернитесь в приложение.</string>
+    <string name="notif_stop_problem_title">%1$s не выключается</string>
+    <string name="notif_stop_problem_text">Проверьте «Always-on VPN» и остановите %1$s вручную.</string>
     <string name="notif_no_internet_title">Нет интернета</string>
-    <string name="notif_no_internet_text">Проверьте Wi-Fi или мобильную сеть: без интернета ByeByeDPI не подключится.</string>
+    <string name="notif_no_internet_text">Проверьте Wi-Fi или мобильную сеть: без интернета VPN не подключится.</string>
     <string name="notif_strategy_title">VPN включён, но YouTube не открывается</string>
     <string name="notif_strategy_text">Три проверки подряд не прошли. Выберите другую стратегию в ByeByeDPI или другой сервер в своём VPN.</string>
     <string name="notif_accessibility_title">Служба доступности выключена</string>
     <string name="notif_accessibility_text">Нажмите, чтобы открыть специальные возможности и включить «ByeDPI Автозапуск». Без неё приложение не видит, когда открыт YouTube, Instagram или Telegram.</string>
 
-    <string name="action_open_byedpi">Открыть ByeByeDPI</string>
+    <string name="action_open_vpn">Открыть %1$s</string>
     <string name="action_open_wifi">Настройки сети</string>
     <string name="action_open_accessibility">Открыть настройки</string>
     <string name="action_install">Скачать</string>

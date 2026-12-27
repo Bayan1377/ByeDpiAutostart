@@ -22,7 +22,15 @@ object AutomationController {
     /** Сколько VPN может подниматься после «старт». */
     private const val RISING_MS = 20_000L
 
-    enum class Provider { NONE, BYEDPI, PRIZRAK, INCY, HAPP, HAPP_PLUS }
+    /** [title] — как назвать VPN в уведомлении; NONE — включён вручную, чей он, неизвестно. */
+    enum class Provider(val title: String) {
+        NONE("VPN"),
+        BYEDPI("ByeByeDPI"),
+        PRIZRAK("Призрак Box"),
+        INCY("INCY"),
+        HAPP("Happ"),
+        HAPP_PLUS("Happ Plus"),
+    }
 
     private var appContext: Context? = null
     private var prefs: Prefs? = null
@@ -122,7 +130,7 @@ object AutomationController {
         activeProvider = guardedProvider
         if (core?.targetActive == true) return
         adopted = true
-        if (!isLocked(app)) Notifications.alertStopProblem(app)
+        if (!isLocked(app)) Notifications.alertStopProblem(app, guardedProvider)
     }
 
     private fun isRising() = startSentAt != 0L && SystemClock.elapsedRealtime() - startSentAt < RISING_MS
@@ -130,6 +138,13 @@ object AutomationController {
     /** Наш VPN: работающий, поднимающийся или ещё не погасший после переключения. */
     private fun ownProvider() =
         listOf(activeProvider, abandonedProvider, returningProvider).firstOrNull { it != Provider.NONE } ?: Provider.NONE
+
+    /** Чей VPN сейчас работает: наш или включённый вручную, если система назвала владельца. */
+    @Synchronized
+    fun workingProvider(): Provider {
+        val app = appContext ?: return Provider.NONE
+        return ownProvider().takeIf { it != Provider.NONE } ?: providerForPackage(app, ownerPackage(app))
+    }
 
     /** Выключает наш VPN и следит, что он погас, даже если он ещё только поднимался. */
     private fun stopOwn() {
@@ -596,7 +611,7 @@ object AutomationController {
         }
         if (startAttempts == 3) {
             vpnAlerted = true
-            Notifications.alertVpn(app)
+            Notifications.alertVpn(app, activeProvider)
         }
     }
 
@@ -774,7 +789,7 @@ object AutomationController {
             lastStopAt = now
             stopAttempts++
             stopProvider(ownProvider())
-            if (stopAttempts == 3) Notifications.alertStopProblem(app)
+            if (stopAttempts == 3) Notifications.alertStopProblem(app, ownProvider())
         }
     }
 
