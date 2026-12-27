@@ -3,21 +3,26 @@ package ru.dsh.byediautostart
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
 
 /** Проверка обновлений самого ByeDpiAutostart по GitHub-релизам. */
 object AppUpdateChecker {
 
     private const val TAG = "AppUpdateChecker"
     private const val REPO = "Bayan1377/ByeDpiAutostart"
-    private val checkedThisLaunch = AtomicBoolean(false)
+    private const val INTERVAL_MS = 12 * 60 * 60_000L
+    private const val RETRY_MS = 10 * 60_000L
+    /** Программа неделями живёт в памяти, поэтому одной проверки за запуск мало. */
+    @Volatile private var nextCheckAt = 0L
 
-    fun checkOnLaunch(activity: Activity) {
-        if (!checkedThisLaunch.compareAndSet(false, true)) return
+    fun checkIfDue(activity: Activity) {
+        val now = SystemClock.elapsedRealtime()
+        if (now < nextCheckAt) return
+        nextCheckAt = now + INTERVAL_MS
         AppUpdateDownloader.deleteOld(activity)
         check(activity, manual = false)
     }
@@ -44,11 +49,15 @@ object AppUpdateChecker {
                     return@Thread
                 }
                 activity.runOnUiThread {
-                    if ((activity.isFinishing || activity.isDestroyed)) return@runOnUiThread
+                    if ((activity.isFinishing || activity.isDestroyed)) {
+                        nextCheckAt = 0L // экран пересоздан — предложим на новом
+                        return@runOnUiThread
+                    }
                     showDialog(activity, release)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "check failed", e)
+                if (!manual) nextCheckAt = SystemClock.elapsedRealtime() + RETRY_MS
                 if (manual) {
                     activity.runOnUiThread {
                         if (!(activity.isFinishing || activity.isDestroyed)) {

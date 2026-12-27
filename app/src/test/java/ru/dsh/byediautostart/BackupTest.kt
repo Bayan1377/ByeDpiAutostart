@@ -1,0 +1,31 @@
+package ru.dsh.byediautostart
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class BackupTest {
+
+    @Test
+    fun `настройки читаются в своём типе`() {
+        assertEquals(true, BackupManager.convert("enabled", true))
+        assertEquals(15_000L, BackupManager.convert("shutdown_delay_ms", 15_000))
+        assertEquals(28, BackupManager.convert("card_transparency", 28L))
+        assertEquals(setOf("a", "b"), BackupManager.convert("targets", listOf("a", "b")))
+    }
+
+    @Test
+    fun `испорченная копия отклоняется`() {
+        assertThrows(IllegalArgumentException::class.java) { BackupManager.convert("enabled", "да") }
+        assertThrows(IllegalArgumentException::class.java) { BackupManager.convert("shutdown_delay_ms", "15") }
+        assertThrows(IllegalArgumentException::class.java) { BackupManager.convert("targets", listOf("a", 1)) }
+    }
+
+    @Test
+    fun `служебные и незнакомые настройки не переносятся`() {
+        assertNull(BackupManager.convert("downloaded_path", "/data/x.apk"))
+        assertNull(BackupManager.convert("own_vpn", "BYEDPI|1|x"))
+        assertNull(BackupManager.convert("github_apk_url", "https://github.com.example.org/x.apk"))
+    }
+}

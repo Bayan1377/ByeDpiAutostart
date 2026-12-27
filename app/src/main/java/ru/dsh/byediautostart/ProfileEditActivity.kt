@@ -29,6 +29,13 @@ class ProfileEditActivity : BaseScreenActivity() {
         refresh()
     }
 
+    /** Списки приложений меняет соседний экран, поэтому при возврате читаем профиль заново. */
+    override fun onResume() {
+        profile = profileId?.let { ProfileStore.get(this, prefs, it) }
+        super.onResume()
+        if (profile == null) finish()
+    }
+
     override fun onPause() {
         super.onPause()
         save(silent = true)
@@ -79,7 +86,8 @@ class ProfileEditActivity : BaseScreenActivity() {
                 buttonTintList = ColorStateList.valueOf(ThemeManager.accentColor(this@ProfileEditActivity))
                 setOnClickListener {
                     p.vpnMode = mode
-                    p.customVpnPackage = pkg
+                    // «Авто» тоже пользуется выбранным VPN: его не стираем.
+                    if (mode == Prefs.VPN_MODE_CUSTOM) p.customVpnPackage = pkg
                     changed = true
                     save()
                 }
@@ -96,7 +104,7 @@ class ProfileEditActivity : BaseScreenActivity() {
             save(reloadFull = false)
             refresh()
         }
-        hint("Блокировка экрана всегда выключает VPN сразу — эта задержка только после выхода из приложения.", delayCard)
+        hint("Эта задержка — только после выхода из приложения. При блокировке экрана VPN выключается сразу, если в настройках не выбрано «Оставить VPN включённым».", delayCard)
 
         val perCard = addCard("Индивидуальные задержки")
         val allTargets = (p.targets + p.vpnTargets).toList()
@@ -145,6 +153,8 @@ class ProfileEditActivity : BaseScreenActivity() {
             .setTitle("Задержка для ${appLabel(pkg)}")
             .setSingleChoiceItems(labels, current) { dialog, which ->
                 val v = values[which]
+                // Пока окно было открыто, профиль могли прочитать заново.
+                val p = profile ?: return@setSingleChoiceItems
                 val map = p.perAppDelays.toMutableMap()
                 if (v == null) map.remove(pkg) else map[pkg] = v
                 p.perAppDelays = map

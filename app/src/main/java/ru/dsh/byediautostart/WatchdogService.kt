@@ -43,7 +43,15 @@ class WatchdogService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForegroundCompat()
+        try {
+            startForegroundCompat()
+        } catch (e: Exception) {
+            // Android 12+ запрещает это при перезапуске из фона; тикать будет служба доступности.
+            Log.w("WatchdogService", "foreground-режим не разрешён", e)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        instance = this
         AutomationState.watchdogRunning = true
         AppWatcherService.instance?.stopFallback()
         checkAccessibilityBinding()
@@ -54,6 +62,7 @@ class WatchdogService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
+        instance = null
         AutomationState.watchdogRunning = false
         if (Prefs(this).enabled) AppWatcherService.instance?.startFallbackIfNeeded()
         super.onDestroy()
@@ -88,6 +97,12 @@ class WatchdogService : Service() {
 
     companion object {
         private const val TICK_MS = 30_000L
+        private var instance: WatchdogService? = null
+
+        /** VPN включился или погас — в уведомлении меняются надпись и кнопка «Остановить VPN». */
+        fun refreshNotification() {
+            instance?.updateNotification()
+        }
 
         fun start(context: Context) {
             try {

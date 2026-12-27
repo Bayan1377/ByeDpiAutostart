@@ -26,6 +26,7 @@ class AppWatcherService : AccessibilityService() {
     private var cleanupDone = false
     private var screenReceiverRegistered = false
     private var pendingForegroundRunnable: Runnable? = null
+    private var leaveCheck: LeaveCheck? = null
 
     @Volatile
     var foregroundPackage: String? = null
@@ -41,6 +42,7 @@ class AppWatcherService : AccessibilityService() {
                 Intent.ACTION_SCREEN_ON -> AutomationController.onScreenOn()
                 Intent.ACTION_USER_PRESENT -> {
                     AutomationController.onUserPresent()
+                    if (AutomationController.hasAdopted()) handler.postDelayed({ lookAround(5) }, 1_000L)
                     VkAdFilter.reload(this@AppWatcherService)
                 }
             }
@@ -88,6 +90,20 @@ class AppWatcherService : AccessibilityService() {
         }
         handler.removeCallbacks(fallbackTicker)
         startFallbackIfNeeded()
+        VkAdFilter.reload(this)
+        handler.postDelayed({ lookAround(5) }, 1_000L)
+    }
+
+    /** Что уже открыто: о приложении, запущенном раньше службы, события не будет. */
+    fun lookAround(attempts: Int = 5) {
+        if (instance !== this) return
+        val pkg = visibleTargetWindowPackage() ?: activeWindowPackage()
+        if (pkg == null) {
+            if (attempts > 0) handler.postDelayed({ lookAround(attempts - 1) }, 1_000L)
+            return
+        }
+        deliverForeground(pkg, allowVisibleTarget = false)
+        AutomationController.releaseAdopted()
     }
 
     fun startFallbackIfNeeded() {
@@ -150,6 +166,7 @@ class AppWatcherService : AccessibilityService() {
         } else {
             pkg
         }
+        if (!isTarget(pkg)) leaveCheck?.doubt()
         // Во время анимации список окон отстаёт, а событие о её конце может не прийти.
         // Поэтому после каждого события сами дожидаемся, пока окна успокоятся.
         if (isTarget(effective) && pendingForegroundRunnable == null) scheduleLeaveConfirmation(pkg)
@@ -168,6 +185,7 @@ class AppWatcherService : AccessibilityService() {
     private fun scheduleLeaveConfirmation(pkg: String) {
         cancelPendingForeground()
         val check = LeaveCheck()
+        leaveCheck = check
         val runnable = object : Runnable {
             override fun run() {
                 pendingForegroundRunnable = null

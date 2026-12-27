@@ -1,6 +1,7 @@
 package ru.dsh.byediautostart
 
 import android.app.TimePickerDialog
+import android.content.DialogInterface
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -11,6 +12,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -80,7 +82,7 @@ class ScheduleActivity : BaseScreenActivity() {
                     textSize = 12f
                     gravity = Gravity.CENTER
                     setTypeface(typeface, if (on) Typeface.BOLD else Typeface.NORMAL)
-                    setTextColor(if (on) (if (ThemeManager.isNeon(context)) color(R.color.palette_on_primary) else Color.WHITE) else androidx.core.content.ContextCompat.getColor(this@ScheduleActivity, R.color.text_secondary))
+                    setTextColor(if (on) color(R.color.palette_on_primary) else androidx.core.content.ContextCompat.getColor(this@ScheduleActivity, R.color.text_secondary))
                     background = GradientDrawable().apply {
                         setColor(if (on) ThemeManager.accentColor(this@ScheduleActivity) else Color.TRANSPARENT)
                         cornerRadius = dp(12).toFloat()
@@ -117,7 +119,7 @@ class ScheduleActivity : BaseScreenActivity() {
     }
 
     private fun editRule(existing: ScheduleRule?) {
-        val rule = existing ?: ScheduleRule(UUID.randomUUID().toString(), 0, 8 * 60, 18 * 60, ProfileStore.DEFAULT_ID)
+        val rule = existing ?: ScheduleRule(UUID.randomUUID().toString(), 0x7f, 8 * 60, 18 * 60, ProfileStore.DEFAULT_ID)
         var daysMask = rule.daysMask
         var start = rule.startMinute
         var end = rule.endMinute
@@ -128,7 +130,8 @@ class ScheduleActivity : BaseScreenActivity() {
             setPadding(dp(20), dp(8), dp(20), dp(8))
         }
         layout.addView(TextView(this).apply { text = "Дни недели"; textSize = 14f })
-        val checks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        // Два ряда: семь флажков в один на узком экране не помещаются.
+        val rows = List(2) { LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL } }
         val boxes = mutableListOf<CheckBox>()
         dayNames.forEachIndexed { i, name ->
             val cb = CheckBox(this).apply {
@@ -140,9 +143,10 @@ class ScheduleActivity : BaseScreenActivity() {
                 }
             }
             boxes += cb
-            checks.addView(cb, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            rows[i / 4].addView(cb, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
-        layout.addView(checks)
+        rows[1].addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)) // выравнивает три дня под четырьмя
+        rows.forEach { layout.addView(it) }
         val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fun applyMask(mask: Int) {
             daysMask = mask
@@ -189,14 +193,17 @@ class ScheduleActivity : BaseScreenActivity() {
         }
         layout.addView(group)
 
-        MaterialAlertDialogBuilder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(if (existing == null) "Новое правило" else "Изменить правило")
-            .setView(layout)
-            .setPositiveButton("Сохранить") { _, _ ->
-                if (daysMask == 0) {
-                    Toast.makeText(ctx, "Выберите хотя бы один день", Toast.LENGTH_LONG).show()
-                    return@setPositiveButton
-                }
+            .setView(ScrollView(this).apply { addView(layout) })
+            .setPositiveButton("Сохранить", null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        // Свой обработчик: без дней окно остаётся открытым, введённое не теряется.
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            if (daysMask == 0) {
+                Toast.makeText(ctx, "Выберите хотя бы один день", Toast.LENGTH_LONG).show()
+            } else {
                 val list = ScheduleManager.load(ctx).toMutableList()
                 val idx = list.indexOfFirst { it.id == rule.id }
                 val fresh = ScheduleRule(rule.id, daysMask, start, end, profileId)
@@ -204,9 +211,9 @@ class ScheduleActivity : BaseScreenActivity() {
                 ScheduleManager.save(ctx, list)
                 if (prefs.scheduleEnabled) ScheduleManager.reschedule(ctx)
                 refresh()
+                dialog.dismiss()
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        }
     }
 
     private fun deleteRule(rule: ScheduleRule) {

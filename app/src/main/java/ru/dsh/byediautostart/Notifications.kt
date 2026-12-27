@@ -57,8 +57,17 @@ object Notifications {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(mainIntent(context))
+            .apply { if (vpnOn) addAction(R.drawable.ic_notification, context.getString(R.string.action_stop_vpn), stopIntent(context)) }
             .build()
     }
+
+    private fun stopIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        -40, // положительные номера заняты кнопками виджетов
+        Intent(context, ActionReceiver::class.java).setAction(ActionReceiver.ACTION_STOP)
+            .putExtra(ActionReceiver.EXTRA_REASON, "Уведомление: Остановить VPN"),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     fun alertVpn(context: Context) {
         val title = context.getString(R.string.notif_problem_title)

@@ -23,6 +23,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.isVisible
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -44,6 +45,7 @@ class MainActivity : BaseScreenActivity() {
     private var tvVpn: TextView? = null
     private var tvTarget: TextView? = null
     private var tvService: TextView? = null
+    private var tvVkState: TextView? = null
     private var ringHolder: FrameLayout? = null
     private lateinit var updateBody: LinearLayout
     private lateinit var tvUpdateTitle: TextView
@@ -68,7 +70,6 @@ class MainActivity : BaseScreenActivity() {
         prefs = Prefs(this)
         vpnMonitor = VpnMonitor(this)
         UpdateChecker.init(this)
-        AppUpdateChecker.checkOnLaunch(this)
         requestNotificationPermissionIfNeeded()
         UpdateChecker.maybeCheck(this)
     }
@@ -77,6 +78,7 @@ class MainActivity : BaseScreenActivity() {
         ScheduleManager.applyDue(this)
         UpdateChecker.refreshAfterInstall(this)
         super.onResume()
+        AppUpdateChecker.checkIfDue(this)
         HealthMonitor.onPermissions(this, AppWatcherService.isOperational(this), prefs.enabled)
         ByeDpiInstaller.maybeOffer(this)
         warnIfDoNotDisturb()
@@ -239,15 +241,16 @@ class MainActivity : BaseScreenActivity() {
             setOnCheckedChangeListener { _, checked -> if (checked) askVpnConsent() else setVkNoAds(false) }
         })
         hint(getString(R.string.vk_ads_hint), body)
+        tvVkState = hint("", body).apply { setTextColor(color(R.color.text_primary)) }
         if (prefs.vkNoAds && VkAdFilterService.noConsent) {
-            hint(getString(R.string.vk_ads_no_access), body)
             addButton(body, getString(R.string.quiet_video_grant)) { askVpnConsent() }
         }
     }
 
     /** Разрешение на VPN Android спрашивает один раз. */
     private fun askVpnConsent() {
-        val ask = VpnService.prepare(this)
+        // prepare() отобрал бы VPN у работающего приложения; разрешение тогда проверим при первом включении фильтра.
+        val ask = if (vpnMonitor.isVpnUp() && !VkAdFilterService.noConsent) null else VpnService.prepare(this)
         if (ask == null) {
             setVkNoAds(true)
             return
@@ -391,6 +394,7 @@ class MainActivity : BaseScreenActivity() {
         val accessibility = AppWatcherService.isEnabled(this)
         val overlay = Settings.canDrawOverlays(this)
         val battery = isBatteryOptimizationIgnored()
+        val notifications = NotificationManagerCompat.from(this).areNotificationsEnabled()
         val byeDpi = ByeDpiClient.findPackage(this)
         prefs.byeDpiPackage = byeDpi
         val all = listOf(
@@ -413,6 +417,11 @@ class MainActivity : BaseScreenActivity() {
                 byeDpi != null,
                 getString(if (byeDpi != null) R.string.byedpi_ok else R.string.byedpi_no),
                 R.string.permission_byedpi_why, R.string.btn_install, ::openByeDpi,
+            ),
+            Permission(
+                notifications,
+                getString(if (notifications) R.string.notifications_ok else R.string.notifications_no),
+                R.string.permission_notifications_why, R.string.btn_fix, ::openNotificationSettings,
             ),
         )
         val missing = all.filterNot { it.granted }
@@ -440,6 +449,16 @@ class MainActivity : BaseScreenActivity() {
             if (!p.granted) button.asMain()
         }
         return missing.isEmpty()
+    }
+
+    private fun openNotificationSettings() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+            )
+        } catch (e: Exception) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
     }
 
     private fun addRecentEvents(parent: LinearLayout) {
@@ -494,6 +513,8 @@ class MainActivity : BaseScreenActivity() {
             }
         }
         tvService?.text = serviceText
+        tvVkState?.isVisible = prefs.vkNoAds
+        tvVkState?.setText(VkAdFilter.status(this, up))
         renderUpdate(UpdateChecker.state)
     }
 

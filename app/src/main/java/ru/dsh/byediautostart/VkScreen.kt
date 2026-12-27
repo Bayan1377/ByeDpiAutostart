@@ -19,8 +19,15 @@ object VkScreen {
 
     private var adOn = false
     private var errors = 0
+    private var offline = false
     private var skippedAt = 0L
     private var closedAt = 0L
+
+    fun reset() {
+        adOn = false
+        errors = 0
+        offline = false
+    }
 
     fun scan(watcher: AppWatcherService) {
         val now = SystemClock.elapsedRealtime()
@@ -37,9 +44,12 @@ object VkScreen {
             Log.w(TAG, "Экран не прочитан: ${e.message}")
         }
         // Ошибка мелькает и при обычной загрузке, поэтому верим ей не сразу.
+        val learning = VkAdFilterService.learning
         errors = if (error) errors + 1 else 0
-        if (errors >= 4) VkAdFilterService.learning?.broken(now)
-        VkAdFilterService.learning?.let { if (ad) it.ad(!adOn, now) else it.quiet(now) }
+        // Связь пропадала — адреса ни при чём, пока эта ошибка не исчезнет с экрана.
+        offline = error && (offline || learning?.online() != true)
+        if (errors >= 4 && !offline) learning?.broken(now)
+        if (ad) learning?.ad(!adOn, now) else if (!error) learning?.quiet(now)
         if (ad && !adOn) Log.i(TAG, "На экране реклама")
         adOn = ad
     }

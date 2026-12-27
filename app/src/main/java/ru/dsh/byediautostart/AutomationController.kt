@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
 
@@ -18,6 +19,8 @@ import android.view.inputmethod.InputMethodManager
 object AutomationController {
 
     private const val TAG = "AutomationController"
+    /** Сколько VPN может подниматься после «старт». */
+    private const val RISING_MS = 20_000L
 
     enum class Provider { NONE, BYEDPI, PRIZRAK, INCY, HAPP, HAPP_PLUS }
 
@@ -35,6 +38,11 @@ object AutomationController {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var activeProvider = Provider.NONE
+        set(value) {
+            if (field == value) return
+            field = value
+            rememberOwn()
+        }
     private var desiredProvider = Provider.NONE
     private var pendingStart = false
     private var switchDeadline = 0L
@@ -42,6 +50,16 @@ object AutomationController {
     /** Наш прежний VPN, который ещё не погас. Пока он подключается, «стоп» теряется — повторяем. */
     private var abandonedProvider = Provider.NONE
     private var abandonedStopAt = 0L
+    /** Когда последний раз просили VPN подняться: до 20 с он ещё может появиться. */
+    private var startSentAt = 0L
+    private var stopGuard: StopGuard? = null
+    private var guardedProvider = Provider.NONE
+    /** Вернулись в цель, пока её же VPN гаснет: если он не погаснет, он по-прежнему наш. */
+    private var returningProvider = Provider.NONE
+    /** Наш VPN пережил перезапуск программы, но цель ещё не определена. */
+    private var adopted = false
+    /** Здесь нажали «Остановить VPN»: пока отсюда не вышли, сами не включаем. */
+    private var stoppedFor: String? = null
     private var lastForegroundPackage: String? = null
     private var prizrakBackAttempts = 0
     private var screenOff = false
@@ -53,8 +71,147 @@ object AutomationController {
 
     /** VPN появился или пропал — не ждём 30-секундного тика. */
     private val vpnChangedRunnable = Runnable {
-        if (needsTick()) onTick()
+        if (needsTick()) onTick() else if (vpn?.isVpnUp() != true && !pendingStart && !isRising()) activeProvider = Provider.NONE
+        showVpnState()
     }
+
+    /** До Android 12 событие о чужом VPN может не прийти: смотрим сами. */
+    private fun checkVpnSoon() {
+        mainHandler.removeCallbacks(vpnChangedRunnable)
+        mainHandler.postDelayed(vpnChangedRunnable, 4_000L)
+    }
+
+    /** Виджет, плитка и уведомление показывают то, что есть на самом деле. */
+    private fun showVpnState() {
+        val app = appContext ?: return
+        AutomationState.vpnUp = vpn?.isVpnUp() == true
+        AutomationWidgetProvider.updateAll(app)
+        TileHelper.requestUpdate(app)
+        WatchdogService.refreshNotification()
+    }
+
+    private val guardRunnable = object : Runnable {
+        override fun run() {
+            val guard = stopGuard ?: return
+            when (guard.next(SystemClock.uptimeMillis(), vpn?.isVpnUp() == true)) {
+                StopGuard.Step.DONE -> {
+                    if (vpn?.isVpnUp() == true) keepUnstopped() else mainHandler.removeCallbacks(stopOthersRunnable)
+                    cancelGuard()
+                    return
+                }
+                StopGuard.Step.STOP -> {
+                    Log.i(TAG, "VPN $guardedProvider ещё работает — «стоп» снова")
+                    stopProvider(guardedProvider)
+                }
+                StopGuard.Step.WAIT -> Unit
+            }
+            mainHandler.postDelayed(this, 500L)
+        }
+    }
+
+    private fun cancelGuard() {
+        mainHandler.removeCallbacks(guardRunnable)
+        stopGuard = null
+        guardedProvider = Provider.NONE
+        rememberOwn()
+    }
+
+    /** VPN так и не погас. Он по-прежнему наш: выключим после разблокировки или следующего выхода. */
+    private fun keepUnstopped() {
+        val app = appContext ?: return
+        activeProvider = guardedProvider
+        if (core?.targetActive == true) return
+        adopted = true
+        if (!isLocked(app)) Notifications.alertStopProblem(app)
+    }
+
+    private fun isRising() = startSentAt != 0L && SystemClock.elapsedRealtime() - startSentAt < RISING_MS
+
+    /** Наш VPN: работающий, поднимающийся или ещё не погасший после переключения. */
+    private fun ownProvider() =
+        listOf(activeProvider, abandonedProvider, returningProvider).firstOrNull { it != Provider.NONE } ?: Provider.NONE
+
+    /** Выключает наш VPN и следит, что он погас, даже если он ещё только поднимался. */
+    private fun stopOwn() {
+        val own = ownProvider()
+        activeProvider = Provider.NONE
+        abandonedProvider = Provider.NONE
+        returningProvider = Provider.NONE
+        adopted = false
+        pendingStart = false
+        mainHandler.removeCallbacks(providerStarter)
+        mainHandler.removeCallbacks(dismissPrizrak)
+        if (own == Provider.NONE) return
+        val up = vpn?.isVpnUp() == true
+        stopProvider(own)
+        checkVpnSoon()
+        if (!up && !isRising()) return
+        cancelGuard()
+        guardedProvider = own
+        rememberOwn(own) // перезапуск в эти секунды не должен оставить VPN без хозяина
+        val left = RISING_MS - (SystemClock.elapsedRealtime() - startSentAt)
+        stopGuard = StopGuard(SystemClock.uptimeMillis(), up, own != Provider.HAPP_PLUS, left.coerceAtLeast(10_000L))
+        mainHandler.postDelayed(guardRunnable, 500L)
+    }
+
+    /** Чей VPN мы включили — на случай, если система выгрузит программу и запустит заново. */
+    private fun rememberOwn(own: Provider = activeProvider) {
+        prefs?.ownVpn = if (own == Provider.NONE) null
+        else "${own.name}|${bootCount()}|${core?.lastTargetPackage.orEmpty()}"
+    }
+
+    private fun bootCount(): Int =
+        Settings.Global.getInt(appContext?.contentResolver, Settings.Global.BOOT_COUNT, 0)
+
+    /** После перезапуска программы свой VPN снова считаем своим, иначе его никто не выключит. */
+    private fun adoptOwn(app: Context, attempts: Int = 3) {
+        if (activeProvider != Provider.NONE || guardedProvider != Provider.NONE) return
+        val saved = prefs?.ownVpn?.split('|') ?: return
+        val provider = Provider.entries.firstOrNull { it.name == saved[0] } ?: Provider.NONE
+        val sameBoot = saved.getOrNull(1) == bootCount().toString()
+        val up = vpn?.isVpnUp() == true
+        if (!up && sameBoot && attempts > 0) {
+            // Мог ещё подниматься, когда программа перезапустилась.
+            mainHandler.postDelayed({ adoptOwn(app, attempts - 1) }, 5_000L)
+            return
+        }
+        val owner = ownerPackage(app)?.let { providerForPackage(app, it) }
+        if (provider == Provider.NONE || !sameBoot || prefs?.enabled != true ||
+            !up || owner != null && owner != provider
+        ) {
+            prefs?.ownVpn = null
+            return
+        }
+        val target = saved.getOrNull(2)?.takeIf { it.isNotBlank() }
+        if (core?.hasState() != true) core?.restore(false, target, null)
+        activeProvider = provider
+        adopted = true
+        AppWatcherService.instance?.lookAround()
+        Log.i(TAG, "После перезапуска VPN $provider снова наш")
+    }
+
+    fun hasAdopted(): Boolean = adopted
+
+    /** Служба доступности посмотрела, что открыто. Цели на экране нет — выключаем VPN по обычной задержке. */
+    @Synchronized
+    fun releaseAdopted() {
+        val app = appContext ?: return
+        val p = prefs ?: return
+        val c = core ?: return
+        if (!adopted) return
+        // За экраном блокировки цель не видна — решим после разблокировки.
+        if (isLocked(app)) return
+        adopted = false
+        if (c.hasState() || activeProvider == Provider.NONE) return
+        val delay = c.delayAfterLeave(p.perAppDelays, p.shutdownDelayMs)
+        if (delay == Prefs.DELAY_NEVER) return
+        stopAttempts = 0
+        c.setStopAt(SystemClock.elapsedRealtime() + delay)
+        scheduleStopDeadline()
+        WatchdogService.start(app)
+    }
+
+    private fun isLocked(app: Context) = app.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
 
     @Synchronized
     fun reloadSettings() {
@@ -80,7 +237,10 @@ object AutomationController {
         // Always-on Display может присылать «экран включён» при заблокированном устройстве.
         // Таймер выключения не отменяем: это делает только реальная разблокировка.
         if (!screenOff) return
+        // Посмотрели время, не разблокируя: VPN не нужен, дальше придёт onUserPresent().
+        if (appContext?.let { isLocked(it) } == true) return
         screenOff = false
+        mainHandler.removeCallbacks(stopOthersRunnable)
         val c = core ?: return
         if (!c.targetActive) return
         if (activeProvider == Provider.NONE) applyProvider(c.lastTargetPackage)
@@ -88,8 +248,8 @@ object AutomationController {
 
     @Synchronized
     fun onUserPresent() {
-        val app = appContext ?: return
         screenOff = false
+        mainHandler.removeCallbacks(stopOthersRunnable)
         val c = core ?: return
         if (!c.targetActive) return
         if (activeProvider == Provider.NONE) applyProvider(c.lastTargetPackage)
@@ -111,16 +271,11 @@ object AutomationController {
     /** При блокировке/сне выключаем сразу, не дожидаясь пользовательской задержки. */
     private fun stopVpnForScreenOff(app: Context, reason: String = "Блокировка экрана") {
         val p = prefs
-        val wasUp = activeProvider != Provider.NONE || vpn?.isVpnUp() == true
-        pendingStart = false
-        mainHandler.removeCallbacks(providerStarter)
-        mainHandler.removeCallbacks(dismissPrizrak)
-        if (activeProvider != Provider.NONE) {
-            stopProvider(activeProvider)
-            activeProvider = Provider.NONE
-        }
-        // Если activeProvider устарел/не совпадает с реальным VPN — добиваем владельца сети.
-        stopExternalVpn(app)
+        val wasUp = ownProvider() != Provider.NONE || vpn?.isVpnUp() == true
+        // Свой выключаем первым, остальных трогаем, только если VPN после этого не погас.
+        val own = ownProvider().takeIf { it != Provider.NONE } ?: guardedProvider
+        stopOwn()
+        stopExternalVpn(app, own)
         if (wasUp) {
             HistoryStore.record(
                 app,
@@ -139,6 +294,8 @@ object AutomationController {
         val app = appContext ?: return
         prefs ?: return
         stopVpnForScreenOff(app, reason)
+        // Второе нажатие подряд запрет не снимает.
+        core?.takeIf { it.targetActive }?.lastTargetPackage?.let { stoppedFor = it }
         core?.reset()
         desiredProvider = Provider.NONE
         mainHandler.removeCallbacks(stopDeadlineRunnable)
@@ -165,6 +322,9 @@ object AutomationController {
             WatchdogService.start(app)
         }
         rebuild()
+        adoptOwn(app)
+        // Пока программа не работала, VPN мог погаснуть, а виджет об этом не знает.
+        mainHandler.post { showVpnState() }
     }
 
     @Synchronized
@@ -172,9 +332,10 @@ object AutomationController {
         val app = appContext ?: return
         val p = prefs ?: return
         p.enabled = value
+        stoppedFor = null
         if (!value) {
-            val wasUp = activeProvider != Provider.NONE || vpn?.isVpnUp() == true
-            stopProvider(activeProvider)
+            val wasUp = ownProvider() != Provider.NONE || vpn?.isVpnUp() == true
+            stopOwn()
             if (wasUp) {
                 HistoryStore.record(
                     app,
@@ -183,11 +344,7 @@ object AutomationController {
                     profileName = ProfileStore.activeName(app, p),
                 )
             }
-            activeProvider = Provider.NONE
             desiredProvider = Provider.NONE
-            pendingStart = false
-            mainHandler.removeCallbacks(providerStarter)
-            mainHandler.removeCallbacks(dismissPrizrak)
             mainHandler.removeCallbacks(stopDeadlineRunnable)
             WatchdogService.stop(app)
             core?.reset()
@@ -221,14 +378,11 @@ object AutomationController {
 
     /** Сменился режим/список целей: пересобираем core и заново оцениваем открытое приложение. */
     @Synchronized
-    fun reloadMode() {
-        val app = appContext ?: return
-        stopProvider(activeProvider)
-        activeProvider = Provider.NONE
+    fun reloadMode(bySchedule: Boolean = false) {
+        appContext ?: return
+        stopOwn()
+        if (!bySchedule) stoppedFor = null
         desiredProvider = Provider.NONE
-        pendingStart = false
-        mainHandler.removeCallbacks(providerStarter)
-        mainHandler.removeCallbacks(dismissPrizrak)
         core?.reset()
         rebuild()
         AutomationState.targetPackage = null
@@ -242,6 +396,8 @@ object AutomationController {
         if (!p.enabled) return
         val c = core ?: return
         lastForegroundPackage = pkg
+        if (pkg == stoppedFor) return
+        if (pkg !in neutral) stoppedFor = null
 
         val previousTarget = c.lastTargetPackage
         val now = SystemClock.elapsedRealtime()
@@ -272,7 +428,7 @@ object AutomationController {
                         ProfileStore.activeName(app, p),
                     )
                 } else if (delay == 0L && activeProvider != Provider.NONE) {
-                    stopProvider(activeProvider)
+                    stopOwn()
                     HistoryStore.record(
                         app,
                         "stop",
@@ -280,10 +436,6 @@ object AutomationController {
                         target,
                         ProfileStore.activeName(app, p),
                     )
-                    activeProvider = Provider.NONE
-                    pendingStart = false
-                    mainHandler.removeCallbacks(providerStarter)
-                    mainHandler.removeCallbacks(dismissPrizrak)
                     finishCycle(c)
                 } else {
                     if (delay != p.shutdownDelayMs) c.setStopAt(now + delay)
@@ -292,6 +444,7 @@ object AutomationController {
             }
 
             AutomationCore.Foreground.NONE -> {
+                if (adopted && !c.targetActive) releaseAdopted()
                 if (c.targetActive && target != null && target != previousTarget) {
                     // Переключение Telegram → YouTube/Instagram и обратно.
                     applyProvider(target)
@@ -323,7 +476,18 @@ object AutomationController {
     private fun applyProvider(target: String?) {
         val wanted = resolveProvider(target)
         desiredProvider = wanted
-        if (wanted == activeProvider) return
+        adopted = false
+        mainHandler.removeCallbacks(stopOthersRunnable)
+        if (wanted == activeProvider) {
+            rememberOwn()
+            return
+        }
+        // Прежний VPN ещё гасим: другой — дождёмся его, как при переключении; тот же — включим, как погаснет.
+        val stopping = if (guardedProvider != Provider.NONE) guardedProvider else returningProvider
+        cancelGuard()
+        returningProvider = Provider.NONE
+        if (stopping == wanted) returningProvider = stopping
+        else if (ownProvider() == Provider.NONE) abandonedProvider = stopping
 
         switchFromUp = vpn?.isVpnUp() == true
         val wait = when {
@@ -334,7 +498,8 @@ object AutomationController {
         }
         switchDeadline = SystemClock.elapsedRealtime() + wait
         val previous = if (activeProvider != Provider.NONE) activeProvider else abandonedProvider
-        stopProvider(previous)
+        // У Happ Plus одна кнопка: второе нажатие включило бы его обратно.
+        if (previous != Provider.HAPP_PLUS || previous != stopping) stopProvider(previous)
         abandonedProvider = previous
         abandonedStopAt = SystemClock.elapsedRealtime()
         activeProvider = Provider.NONE
@@ -374,7 +539,8 @@ object AutomationController {
                 return
             }
             // Так и не погас: он по-прежнему наш, иначе после выхода его никто не выключит.
-            if (up) activeProvider = abandonedProvider
+            if (up) activeProvider = if (abandonedProvider != Provider.NONE) abandonedProvider else returningProvider
+            returningProvider = Provider.NONE
             pendingStart = false
             abandonedProvider = Provider.NONE
             if (core?.targetActive == true) startActiveIfDue()
@@ -387,6 +553,7 @@ object AutomationController {
         val c = core ?: return
 
         if (!c.targetActive) return
+        if (screenOff && !p.screenOffKeepVpn) return
         if (vpn?.isVpnUp() == true) {
             // VPN уже поднят вручную — не присваиваем его автоматизации.
             // Автосценарий ждёт, пока ручной VPN выключат или погаснет экран.
@@ -417,6 +584,8 @@ object AutomationController {
             TileHelper.requestUpdate(app)
         }
         startAttempts++
+        startSentAt = now
+        checkVpnSoon()
         when (activeProvider) {
             Provider.BYEDPI -> startByeDpi(app)
             Provider.PRIZRAK -> if (PrizrakClient.start(app)) schedulePrizrakDismiss()
@@ -466,22 +635,31 @@ object AutomationController {
     }
 
     /** Останавливает VPN, запущенный вручную (например, перед сессией браузера). */
-    private fun stopExternalVpn(app: Context) {
+    private fun stopExternalVpn(app: Context, own: Provider) {
         if (vpn?.isVpnUp() != true) return
-        val uid = vpn?.activeVpnUid()
-        val ownerPackage = uid?.let { owner ->
-            try {
-                app.packageManager.getPackagesForUid(owner)?.firstOrNull()
-            } catch (e: Exception) {
-                null
-            }
+        val owner = providerForPackage(app, ownerPackage(app))
+        if (owner != Provider.NONE && owner != own) stopProvider(owner)
+        mainHandler.removeCallbacks(stopOthersRunnable)
+        if (owner == Provider.NONE && own == Provider.NONE) stopOthers(app)
+        // «Стоп» выполняется не мгновенно: остальных трогаем, только если VPN так и не погас.
+        else mainHandler.postDelayed(stopOthersRunnable, 3_000L)
+    }
+
+    private val stopOthersRunnable = Runnable {
+        val app = appContext ?: return@Runnable
+        if (vpn?.isVpnUp() == true) stopOthers(app)
+    }
+
+    private fun ownerPackage(app: Context): String? = vpn?.activeVpnUid()?.let { owner ->
+        try {
+            app.packageManager.getPackagesForUid(owner)?.firstOrNull()
+        } catch (e: Exception) {
+            null
         }
-        val provider = providerForPackage(app, ownerPackage)
-        if (provider != Provider.NONE) {
-            stopProvider(provider)
-        }
-        if (vpn?.isVpnUp() != true) return
-        // Страховка: владелец сети мог не определиться на прошивке Honor.
+    }
+
+    /** Страховка: владелец сети мог не определиться на прошивке Honor. */
+    private fun stopOthers(app: Context) {
         // Останавливаем известные VPN, не запуская UI-автоматизацию Happ Plus.
         if (IncyClient.isInstalled(app)) IncyClient.stop(app)
         if (PrizrakClient.isInstalled(app)) PrizrakClient.stop(app)
@@ -568,8 +746,8 @@ object AutomationController {
             return
         }
 
-        if (activeProvider == Provider.NONE) {
-            // VPN поднят не нами (например, после перезапуска) — не трогаем его.
+        if (ownProvider() == Provider.NONE) {
+            // VPN поднят не нами — не трогаем его.
             finishCycle(c)
             return
         }
@@ -586,8 +764,7 @@ object AutomationController {
         }
         if (!up) {
             // VPN мог ещё только подниматься, поэтому один «стоп» всё же отправляем.
-            if (stopAttempts == 0) stopProvider(activeProvider)
-            activeProvider = Provider.NONE
+            if (stopAttempts == 0) stopOwn()
             finishCycle(c)
             return
         }
@@ -596,7 +773,7 @@ object AutomationController {
         if (now - lastStopAt >= retryDelay) {
             lastStopAt = now
             stopAttempts++
-            stopProvider(activeProvider)
+            stopProvider(ownProvider())
             if (stopAttempts == 3) Notifications.alertStopProblem(app)
         }
     }
@@ -617,12 +794,12 @@ object AutomationController {
         core?.reset()
         AutomationState.targetPackage = null
         AutomationState.watchdogRunning = false
-        if (p.enabled) stopProvider(activeProvider)
-        activeProvider = Provider.NONE
+        if (p.enabled) stopOwn()
         desiredProvider = Provider.NONE
-        pendingStart = false
-        mainHandler.removeCallbacks(providerStarter)
-        mainHandler.removeCallbacks(dismissPrizrak)
+        // Сторожа сейчас остановим, поэтому предупредить некому, кроме нас. Пауза — на случай перепривязки.
+        mainHandler.postDelayed({
+            HealthMonitor.onPermissions(app, AppWatcherService.isOperational(app), p.enabled)
+        }, 4_000L)
         WatchdogService.stop(app)
         Notifications.cancel(app, Notifications.ID_VPN)
         Notifications.cancel(app, Notifications.ID_STRATEGY)
@@ -635,6 +812,8 @@ object AutomationController {
         core.markStopped()
         AutomationState.targetPackage = null
         activeProvider = Provider.NONE
+        abandonedProvider = Provider.NONE
+        returningProvider = Provider.NONE
         desiredProvider = Provider.NONE
         pendingStart = false
         mainHandler.removeCallbacks(providerStarter)

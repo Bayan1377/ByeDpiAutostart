@@ -164,6 +164,11 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_DOWNLOADED_PATH, null)
         set(value) = sp.edit().putString(KEY_DOWNLOADED_PATH, value).apply()
 
+    /** VPN, который включила автоматизация: «провайдер|номер загрузки телефона|приложение». */
+    var ownVpn: String?
+        get() = sp.getString(KEY_OWN_VPN, null)
+        set(value) = sp.edit().putString(KEY_OWN_VPN, value).apply()
+
     /** Пауза после ухода из приложения: чтобы YouTube → Instagram не рвали VPN. */
     val graceMs: Long
         get() = shutdownDelayMs
@@ -226,6 +231,7 @@ class Prefs(context: Context) {
         private const val KEY_DOWNLOADED_PATH = "downloaded_path"
         private const val KEY_DEFAULTS_INITIALIZED = "defaults_initialized"
         private const val KEY_VPN_MODE = "vpn_mode"
+        private const val KEY_OWN_VPN = "own_vpn"
         private const val KEY_CUSTOM_VPN = "custom_vpn_package"
         private const val KEY_SHUTDOWN_DELAY = "shutdown_delay_ms"
         private const val KEY_SCREEN_OFF_KEEP = "screen_off_keep_vpn"

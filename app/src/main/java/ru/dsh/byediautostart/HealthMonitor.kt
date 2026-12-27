@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import java.net.HttpURLConnection
@@ -29,6 +30,8 @@ object HealthMonitor {
     private const val ALERT_COOLDOWN_MS = 10 * 60_000L
     private const val FAILURES_TO_ALERT = 3
     private const val RETRY_MS = 5_000L
+    private const val STARTUP_MS = 15_000L
+    private val STARTUP_CHECK = Any()
 
     private val executor = Executors.newSingleThreadExecutor()
     private val probing = AtomicBoolean(false)
@@ -91,6 +94,14 @@ object HealthMonitor {
         }
         if (!automationEnabled) return
         val now = SystemClock.elapsedRealtime()
+        if (now - Process.getStartElapsedRealtime() < STARTUP_MS && AppWatcherService.isEnabled(app)) {
+            // Программа только запустилась, и система ещё подключает службу: тревога была бы ложной.
+            mainHandler.removeCallbacksAndMessages(STARTUP_CHECK)
+            mainHandler.postAtTime({
+                onPermissions(app, AppWatcherService.isOperational(app), Prefs(app).enabled)
+            }, STARTUP_CHECK, SystemClock.uptimeMillis() + STARTUP_MS)
+            return
+        }
         if (lastAccessibilityAlertAt != 0L && now - lastAccessibilityAlertAt < ALERT_COOLDOWN_MS) return
         lastAccessibilityAlertAt = now
         Notifications.alertAccessibility(app)

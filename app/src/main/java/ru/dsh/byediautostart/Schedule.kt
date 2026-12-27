@@ -101,7 +101,7 @@ object ScheduleManager {
         }
         if (prefs.activeProfileId != p.id) {
             ProfileStore.applyProfile(prefs, p)
-            AutomationController.reloadMode()
+            AutomationController.reloadMode(bySchedule = true)
             AutomationWidgetProvider.updateAll(app)
         }
         scheduleNextAlarm(app)
@@ -117,45 +117,30 @@ object ScheduleManager {
         }
     }
 
-    fun nextBoundary(rules: List<ScheduleRule>, now: Long): Long? {
-        if (rules.isEmpty()) return null
-        val cal = Calendar.getInstance().apply { timeInMillis = now }
-        var best: Long? = null
-        for (rule in rules) {
-            if (rule.daysMask == 0) continue
-            for (offset in 0..8) {
-                val day = Calendar.getInstance().apply {
-                    timeInMillis = now
-                    add(Calendar.DAY_OF_YEAR, offset)
-                }
-                val dow = day.get(Calendar.DAY_OF_WEEK).let { if (it == Calendar.SUNDAY) 7 else it - 1 }
-                val bit = 1 shl (dow - 1)
-                if ((rule.daysMask and bit) != 0) {
-                    val start = Calendar.getInstance().apply {
-                        timeInMillis = day.timeInMillis
-                        set(Calendar.HOUR_OF_DAY, rule.startMinute / 60)
-                        set(Calendar.MINUTE, rule.startMinute % 60)
-                        set(Calendar.SECOND, 0)
-                        set(Calendar.MILLISECOND, 0)
-                    }.timeInMillis
-                    if (start > now + 1000 && (best == null || start < best!!)) best = start
-                    if (rule.endMinute != rule.startMinute) {
-                        val endDay = Calendar.getInstance().apply {
-                            timeInMillis = day.timeInMillis
-                            if (rule.endMinute <= rule.startMinute) add(Calendar.DAY_OF_YEAR, 1)
-                            set(Calendar.HOUR_OF_DAY, rule.endMinute / 60)
-                            set(Calendar.MINUTE, rule.endMinute % 60)
-                            set(Calendar.SECOND, 0)
-                            set(Calendar.MILLISECOND, 0)
-                        }
-                        val end = endDay.timeInMillis
-                        if (end > now + 1000 && (best == null || end < best!!)) best = end
-                    }
-                }
+    /** Ближайшее начало или конец правила. Вчерашний день тоже важен: ночное правило кончается сегодня. */
+    fun nextBoundary(rules: List<ScheduleRule>, now: Long): Long? = rules.flatMap { rule ->
+        // Равное время — весь день, от полуночи до полуночи.
+        val allDay = rule.startMinute == rule.endMinute
+        val start = if (allDay) 0 else rule.startMinute
+        val end = if (allDay) 0 else rule.endMinute
+        (-1..8).flatMap { offset ->
+            val day = Calendar.getInstance().apply {
+                timeInMillis = now
+                add(Calendar.DAY_OF_YEAR, offset)
             }
+            val dow = day.get(Calendar.DAY_OF_WEEK).let { if (it == Calendar.SUNDAY) 7 else it - 1 }
+            if ((rule.daysMask and (1 shl (dow - 1))) == 0) emptyList()
+            else listOf(at(day, 0, start), at(day, if (end <= start) 1 else 0, end))
         }
-        return best
-    }
+    }.filter { it > now }.minOrNull()
+
+    private fun at(day: Calendar, plusDays: Int, minute: Int): Long = (day.clone() as Calendar).apply {
+        add(Calendar.DAY_OF_YEAR, plusDays)
+        set(Calendar.HOUR_OF_DAY, minute / 60)
+        set(Calendar.MINUTE, minute % 60)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
 
     fun scheduleNextAlarm(context: Context) {
         val app = context.applicationContext
@@ -174,7 +159,7 @@ object ScheduleManager {
         val pi = alarmIntent(app)
         try {
             if (am == null) return
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && am.canScheduleExactAlarms()) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
             } else {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
@@ -218,6 +203,8 @@ class BootReceiver : BroadcastReceiver() {
             action == Intent.ACTION_TIMEZONE_CHANGED
         ) {
             ScheduleManager.reschedule(context)
+            // Кнопки уже стоящих виджетов должны вести в новую версию.
+            AutomationWidgetProvider.updateAll(context)
             val prefs = Prefs(context)
             if (prefs.enabled) {
                 WatchdogService.start(context)

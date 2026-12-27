@@ -1,5 +1,6 @@
 package ru.dsh.byediautostart
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,6 +31,24 @@ class ScheduleTest {
         val rules = listOf(workdayEvening, overnight)
         assertTrue(ScheduleManager.matchingProfile(rules, 1, 9 * 60) == "work")
         assertTrue(ScheduleManager.matchingProfile(rules, 1, 23 * 60) == "night")
+    }
+
+    private fun time(day: Int, hour: Int, minute: Int = 0) = java.util.Calendar.getInstance().apply {
+        clear()
+        set(2026, java.util.Calendar.JUNE, day, hour, minute) // 1 июня 2026 — понедельник
+    }.timeInMillis
+
+    @Test
+    fun `конец ночного правила не теряется после полуночи`() {
+        assertEquals(time(2, 2), ScheduleManager.nextBoundary(listOf(overnight), time(2, 0, 30)))
+        assertEquals(time(8, 22), ScheduleManager.nextBoundary(listOf(overnight), time(2, 3)))
+    }
+
+    @Test
+    fun `правило на весь день начинается и кончается в полночь`() {
+        val allDay = listOf(ScheduleRule("d", 0b0000010, 8 * 60, 8 * 60, "day"))
+        assertEquals(time(2, 0), ScheduleManager.nextBoundary(allDay, time(1, 12)))
+        assertEquals(time(3, 0), ScheduleManager.nextBoundary(allDay, time(2, 12)))
     }
 
     @Test

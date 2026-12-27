@@ -3,6 +3,7 @@ package ru.dsh.byediautostart
 import android.content.Context
 import android.net.Uri
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /** Экспорт/импорт всех настроек, профилей, расписания и истории в JSON. */
@@ -15,6 +16,13 @@ object BackupManager {
         val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val prefs = JSONObject()
         sp.all.forEach { (key, value) ->
+            // Служебное (скачанные файлы, время проверок) на другом телефоне не нужно.
+            val known = try {
+                convert(key, if (value is Set<*>) value.toList() else value) != null
+            } catch (e: IllegalArgumentException) {
+                false
+            }
+            if (!known) return@forEach
             when (value) {
                 is Set<*> -> prefs.put(key, JSONArray(value.map { it.toString() }))
                 is Boolean, is Int, is Long, is Float, is Double, is String -> prefs.put(key, value)
@@ -40,27 +48,36 @@ object BackupManager {
         if (root.optString("format") != FORMAT) throw IllegalArgumentException("Это не резервная копия ByeDPI Автозапуск")
         if (root.optInt("version", 0) != VERSION) throw IllegalArgumentException("Неподдерживаемая версия резервной копии")
         val prefs = root.optJSONObject("prefs") ?: throw IllegalArgumentException("В файле нет настроек")
+        // Сначала проверяем всё целиком: испорченная копия не должна стереть нынешние настройки.
+        val values = LinkedHashMap<String, Any>()
+        prefs.keys().forEach { key ->
+            val raw = prefs.get(key)
+            val plain = if (raw is JSONArray) List(raw.length()) { raw.opt(it) } else raw
+            convert(key, plain)?.let { values[key] = it }
+            try {
+                when (key) {
+                    "profiles_json", "schedule_rules_json", HistoryStore.KEY -> JSONArray(raw as String)
+                    "per_app_delays" -> JSONObject(raw as String)
+                }
+            } catch (e: JSONException) {
+                throw IllegalArgumentException("Копия повреждена: настройка «$key»")
+            }
+        }
+        if (values.isEmpty()) throw IllegalArgumentException("В файле нет настроек")
         val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val edit = sp.edit().clear()
-        val keys = prefs.keys()
-        while (keys.hasNext()) {
-            val key = keys.next()
-            when (val value = prefs.opt(key)) {
-                is JSONArray -> {
-                    val set = mutableSetOf<String>()
-                    for (i in 0 until value.length()) set += value.optString(i, "")
-                    edit.putStringSet(key, set)
-                }
+        values.forEach { (key, value) ->
+            when (value) {
                 is Boolean -> edit.putBoolean(key, value)
-                // JSON не различает Int и Long, а getLong() на сохранённом Int роняет приложение.
-                is Number ->
-                    if (key == Prefs.KEY_CARD_TRANSPARENCY) edit.putInt(key, value.toInt())
-                    else edit.putLong(key, value.toLong())
+                is Int -> edit.putInt(key, value)
+                is Long -> edit.putLong(key, value)
                 is String -> edit.putString(key, value)
+                is Set<*> -> edit.putStringSet(key, value.map { it.toString() }.toSet())
             }
         }
         edit.apply()
         val p = Prefs(context)
+        ThemeManager.apply(p)
         ProfileStore.load(context, p)
         AutomationController.reloadMode()
         QuietVideoService.reload()
@@ -69,6 +86,33 @@ object BackupManager {
         ScheduleManager.reschedule(context)
         AutomationWidgetProvider.updateAll(context)
         TileHelper.requestUpdate(context)
-        return prefs.length()
+        return values.size
+    }
+
+    private val BOOLEANS = setOf(
+        "enabled", "dark_theme", "ring_animation", "quiet_video", "vk_no_ads", "defaults_initialized",
+        "screen_off_keep_vpn", "schedule_enabled", "wallpaper_background",
+    )
+    private val LONGS = setOf("shutdown_delay_ms")
+    private val SETS = setOf("targets", "vpn_targets")
+    private val STRINGS = setOf(
+        "theme_style", "vpn_mode", "custom_vpn_package", "per_app_delays", "active_profile_id", "palette",
+        "profiles_json", "schedule_rules_json", HistoryStore.KEY,
+    )
+
+    /**
+     * Значение настройки в нужном типе; null — такую не переносим (служебная или незнакомая).
+     * Не тот тип — ошибка: иначе приложение падало бы при каждом запуске.
+     */
+    internal fun convert(key: String, value: Any?): Any? {
+        val result: Any? = when (key) {
+            in BOOLEANS -> value as? Boolean
+            in LONGS -> (value as? Number)?.toLong()
+            Prefs.KEY_CARD_TRANSPARENCY -> (value as? Number)?.toInt()
+            in SETS -> (value as? List<*>)?.takeIf { list -> list.all { it is String } }?.map { it as String }?.toSet()
+            in STRINGS -> value as? String
+            else -> return if (key.startsWith("widget_cfg_")) value as? String else null
+        }
+        return result ?: throw IllegalArgumentException("Копия повреждена: настройка «$key»")
     }
 }

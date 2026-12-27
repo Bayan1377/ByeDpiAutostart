@@ -85,6 +85,46 @@ class AdLearnerTest {
     }
 
     @Test
+    fun wrongAddressIsOpenedAfterRestart() {
+        val old = AdLearner()
+        old.onAsked("ads.example.ru", 0)
+        old.onAd(1_000)
+        val l = AdLearner(old.clean, old.learned, old.unproven, now = 5_000_000)
+        assertEquals(setOf("ads.example.ru"), l.onBroken(5_010_000))
+        assertFalse(l.isBlocked("ads.example.ru"))
+    }
+
+    @Test
+    fun provenAddressStaysBlockedAfterRestart() {
+        val old = AdLearner()
+        old.onAsked("ads.example.ru", 0)
+        old.onAd(1_000)
+        assertTrue(old.settle(200_000))
+        val l = AdLearner(old.clean, old.learned, old.unproven, now = 5_000_000)
+        assertTrue(l.onBroken(5_010_000).isEmpty())
+        assertTrue(l.isBlocked("ads.example.ru"))
+    }
+
+    @Test
+    fun watchTimeAddsUpAcrossRestarts() {
+        val old = AdLearner()
+        old.onAsked("ads.example.ru", 0)
+        old.onAd(1_000)
+        val l = AdLearner(old.clean, old.learned, old.unproven, old.provenMs(121_000), now = 5_000_000)
+        assertTrue(l.onBroken(5_070_000).isEmpty())
+    }
+
+    @Test
+    fun bothRecentAddressesCanBeOpened() {
+        val l = AdLearner()
+        l.onAsked("ads.example.ru", 0)
+        l.onAd(1_000)
+        l.onAsked("ads.second.ru", 60_000)
+        l.onAd(61_000)
+        assertEquals(setOf("ads.example.ru", "ads.second.ru"), l.onBroken(70_000))
+    }
+
+    @Test
     fun skipWaitsForCountdown() {
         assertTrue(AdLearner.canSkip(listOf("Пропустить")))
         assertFalse(AdLearner.canSkip(listOf("Пропустить через 5")))

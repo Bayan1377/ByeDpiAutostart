@@ -4,13 +4,20 @@ package ru.dsh.byediautostart
  * Ищет новые рекламные серверы: какие имена VK Видео спросило прямо перед проскочившей рекламой.
  * Без Android API — проверяется автотестами. Имена, нужные самому видео, не трогает никогда.
  */
-class AdLearner(clean: Set<String> = emptySet(), learned: Set<String> = emptySet()) {
+class AdLearner(
+    clean: Set<String> = emptySet(),
+    learned: Set<String> = emptySet(),
+    /** Закрытые перед прошлым выключением и ещё не проверенные просмотром. */
+    unproven: Set<String> = emptySet(),
+    /** Сколько видео с ними уже проиграло. */
+    provenMs: Long = 0L,
+    now: Long = 0L,
+) {
 
     private val asked = LinkedHashMap<String, Long>()
     private val suspects = HashMap<String, Int>()
     private var adUntil = 0L
-    private var learnedAt = 0L
-    private var lastLearned = emptySet<String>()
+    private var learnedAt = now - provenMs
 
     /** Имена, которые спрашивают и без рекламы. */
     var clean = clean
@@ -19,6 +26,13 @@ class AdLearner(clean: Set<String> = emptySet(), learned: Set<String> = emptySet
     /** Найденные рекламные серверы. */
     var learned = learned
         private set
+
+    /** Закрытые последними: пока видео с ними не проиграло [UNDO_MS], их ещё можно открыть обратно. */
+    var unproven = unproven
+        private set
+
+    @Synchronized
+    fun provenMs(now: Long) = if (unproven.isEmpty()) 0L else now - learnedAt
 
     @Synchronized
     fun isBlocked(name: String) = name in learned
@@ -43,7 +57,7 @@ class AdLearner(clean: Set<String> = emptySet(), learned: Set<String> = emptySet
         }.toSet()
         if (found.isNotEmpty()) {
             learned = (learned + found).toList().takeLast(MAX_LEARNED).toSet()
-            lastLearned = found
+            unproven = unproven + found
             learnedAt = now
         }
         return found
@@ -59,6 +73,12 @@ class AdLearner(clean: Set<String> = emptySet(), learned: Set<String> = emptySet
     /** Имена, за которыми реклама не последовала, — обычные. */
     @Synchronized
     fun settle(now: Long): Boolean {
+        val proven = unproven.isNotEmpty() && now - learnedAt > UNDO_MS
+        if (proven) unproven = emptySet()
+        return settleAsked(now) || proven
+    }
+
+    private fun settleAsked(now: Long): Boolean {
         if (now < adUntil) return false
         val old = asked.filterValues { now - it > WINDOW_MS }.keys.toList()
         if (old.isEmpty()) return false
@@ -72,11 +92,11 @@ class AdLearner(clean: Set<String> = emptySet(), learned: Set<String> = emptySet
     /** Видео не играет. Если недавно закрыли новый адрес, открываем его и больше не трогаем. */
     @Synchronized
     fun onBroken(now: Long): Set<String> {
-        if (lastLearned.isEmpty() || now - learnedAt > UNDO_MS) return emptySet()
-        val undone = lastLearned
+        if (unproven.isEmpty() || now - learnedAt > UNDO_MS) return emptySet()
+        val undone = unproven
         learned = learned - undone
         clean = clean + undone
-        lastLearned = emptySet()
+        unproven = emptySet()
         return undone
     }
 

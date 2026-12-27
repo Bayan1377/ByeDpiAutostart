@@ -33,6 +33,11 @@ class LeaveCheck {
         return if (++hidden >= HIDDEN_CHECKS) Result.LEFT else Result.WAIT
     }
 
+    /** Открылось что-то другое: прежние «цель активна» больше ничего не доказывают. */
+    fun doubt() {
+        active = 0
+    }
+
     private companion object {
         const val FAST_CHECKS = 10
         const val ACTIVE_CHECKS = 5

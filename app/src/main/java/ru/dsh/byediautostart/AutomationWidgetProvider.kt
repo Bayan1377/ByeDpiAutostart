@@ -33,34 +33,8 @@ class AutomationWidgetProvider : AppWidgetProvider() {
         edit.apply()
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        val widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        when (intent.action) {
-            ACTION_TOGGLE -> {
-                val prefs = Prefs(context)
-                AutomationController.setEnabled(!prefs.enabled)
-            }
-            ACTION_STOP -> AutomationController.stopVpnNow("Виджет: Стоп VPN")
-            ACTION_OPEN -> {
-                context.startActivity(
-                    Intent(context, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                )
-            }
-        }
-        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            updateWidget(context, AppWidgetManager.getInstance(context), widgetId)
-        }
-        updateAll(context)
-    }
-
     companion object {
         private const val PREFS = "byedpi_autostart"
-        private const val EXTRA_WIDGET_ID = "widget_id"
-        const val ACTION_TOGGLE = "ru.dsh.byediautostart.WIDGET_TOGGLE"
-        const val ACTION_STOP = "ru.dsh.byediautostart.WIDGET_STOP"
-        const val ACTION_OPEN = "ru.dsh.byediautostart.WIDGET_OPEN"
         const val CFG_TOGGLE = "toggle"
         const val CFG_STOP = "stop"
         const val CFG_OPEN = "open"
@@ -114,9 +88,7 @@ class AutomationWidgetProvider : AppWidgetProvider() {
         }
 
         private fun pending(context: Context, widgetId: Int, slot: Int, action: String): PendingIntent {
-            val intent = Intent(context, AutomationWidgetProvider::class.java)
-                .setAction(action)
-                .putExtra(EXTRA_WIDGET_ID, widgetId)
+            val intent = Intent(context, ActionReceiver::class.java).setAction(action)
             return PendingIntent.getBroadcast(
                 context,
                 widgetId * 10 + slot,
@@ -126,9 +98,9 @@ class AutomationWidgetProvider : AppWidgetProvider() {
         }
 
         private fun actionIntent(action: String): String = when (action) {
-            CFG_STOP -> ACTION_STOP
-            CFG_OPEN -> ACTION_OPEN
-            else -> ACTION_TOGGLE
+            CFG_STOP -> ActionReceiver.ACTION_STOP
+            CFG_OPEN -> ActionReceiver.ACTION_OPEN
+            else -> ActionReceiver.ACTION_TOGGLE
         }
 
         fun updateWidget(context: Context, mgr: AppWidgetManager, widgetId: Int) {

@@ -18,7 +18,9 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
  * «VK Видео без рекламы»: локальный VPN только для VK Видео. В туннель попадают его DNS-запросы и обращения
@@ -28,7 +30,10 @@ import java.util.concurrent.Executors
 class VkAdFilterService : VpnService() {
 
     @Volatile private var tun: ParcelFileDescriptor? = null
-    private val pool = Executors.newFixedThreadPool(8)
+    /** Очередь ограничена: при плохой связи старые запросы не должны держать новые, приложение их повторит. */
+    private val pool = ThreadPoolExecutor(
+        8, 8, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(64), ThreadPoolExecutor.DiscardOldestPolicy(),
+    )
     private val store by lazy { getSharedPreferences("vk_ad_filter", Context.MODE_PRIVATE) }
     private lateinit var learner: AdLearner
 
@@ -37,9 +42,17 @@ class VkAdFilterService : VpnService() {
         learner = AdLearner(
             store.getStringSet("usual", emptySet()).orEmpty().toSet(),
             store.getStringSet("found", emptySet()).orEmpty().toSet(),
+            store.getStringSet("unproven", emptySet()).orEmpty().toSet(),
+            store.getLong("proven_ms", 0L),
+            SystemClock.elapsedRealtime(),
         )
+        VkScreen.reset()
         learning = Learning()
     }
+
+    /** Последний настоящий DNS не ответил: видео стоит из-за связи. */
+    @Volatile private var dnsFailed = false
+    @Volatile private var dnsAnsweredAt = 0L
 
     /** Подсказки с экрана от [VkScreen]: по ним находим новые рекламные адреса. */
     inner class Learning {
@@ -52,6 +65,8 @@ class VkAdFilterService : VpnService() {
             learner.onAdGoesOn(now)
         }
 
+        fun online() = !dnsFailed && realNetwork() != null
+
         fun quiet(now: Long) {
             if (learner.settle(now)) save()
         }
@@ -63,8 +78,10 @@ class VkAdFilterService : VpnService() {
             save()
         }
 
-        private fun save() =
-            store.edit().putStringSet("usual", learner.clean).putStringSet("found", learner.learned).apply()
+        fun save() =
+            store.edit().putLong("proven_ms", learner.provenMs(SystemClock.elapsedRealtime()))
+                .putStringSet("usual", learner.clean).putStringSet("found", learner.learned)
+                .putStringSet("unproven", learner.unproven).apply()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -83,6 +100,7 @@ class VkAdFilterService : VpnService() {
     private fun open() {
         val known = store.getStringSet("servers", emptySet()).orEmpty()
         if (!establish(known)) {
+            close()
             stopSelf()
             return
         }
@@ -131,32 +149,51 @@ class VkAdFilterService : VpnService() {
                 if (Os.poll(poll, 500) <= 0) continue
                 val n = input.read(buf)
                 if (n <= 0) continue
-                val packet = buf.copyOf(n)
-                pool.execute { handle(packet, output) }
+                handle(buf.copyOf(n), output)
             }
         } catch (e: Exception) {
             Log.i(TAG, "Туннель закрыт: ${e.message}")
         } finally {
+            // Сбой, а не выключение: сбрасываем состояние, чтобы [VkAdFilter] включил фильтр снова.
+            synchronized(this) { if (tun === fd) close() }
             fd.close()
         }
     }
 
+    /** Отказ отвечаем сразу, в очередь идут только запросы к настоящему DNS. */
     private fun handle(p: ByteArray, output: FileOutputStream) {
         try {
             if (!AdPackets.isIpv4(p)) return
-            val reply = if (AdPackets.isTcp(p)) {
-                AdPackets.refuse(p)
-            } else {
-                val query = AdPackets.dnsQuery(p) ?: return
-                val name = AdPackets.name(query) ?: return
-                val blocked = AdPackets.isBlocked(name) || learner.isBlocked(name)
-                if (!blocked) learner.onAsked(name, SystemClock.elapsedRealtime())
-                if (blocked) Log.i(TAG, "Закрыт $name")
-                (if (blocked) AdPackets.missing(query) else forward(query))?.let { AdPackets.udpReply(p, it) }
-            } ?: return
-            synchronized(output) { output.write(reply) }
+            if (AdPackets.isTcp(p)) {
+                write(output, AdPackets.refuse(p))
+                return
+            }
+            val query = AdPackets.dnsQuery(p) ?: return
+            val name = AdPackets.name(query) ?: return
+            if (AdPackets.isBlocked(name) || learner.isBlocked(name)) {
+                Log.i(TAG, "Закрыт $name")
+                write(output, AdPackets.udpReply(p, AdPackets.missing(query)))
+                return
+            }
+            learner.onAsked(name, SystemClock.elapsedRealtime())
+            pool.execute {
+                try {
+                    forward(query)?.let { write(output, AdPackets.udpReply(p, it)) }
+                } catch (e: Exception) {
+                    Log.w(TAG, "DNS не спрошен: ${e.message}")
+                }
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Запрос не обработан: ${e.message}")
+        }
+    }
+
+    private fun write(output: FileOutputStream, packet: ByteArray?) {
+        if (packet == null) return
+        try {
+            synchronized(output) { output.write(packet) }
+        } catch (e: Exception) {
+            Log.w(TAG, "Ответ не записан: ${e.message}")
         }
     }
 
@@ -173,9 +210,16 @@ class VkAdFilterService : VpnService() {
 
     /** Обычный запрос — обычному DNS той сети, через которую работает телефон. */
     private fun forward(query: ByteArray): ByteArray? {
-        val network = realNetwork() ?: return null
+        val askedAt = SystemClock.elapsedRealtime()
+        val network = realNetwork() ?: return null.also { dnsFailed = true }
         val servers = getSystemService(ConnectivityManager::class.java).getLinkProperties(network)?.dnsServers.orEmpty()
         val answer = servers.take(2).firstNotNullOfOrNull { ask(network, it, query) }
+        if (answer != null) {
+            dnsAnsweredAt = SystemClock.elapsedRealtime()
+            dnsFailed = false
+        } else if (dnsAnsweredAt < askedAt) { // пока этот запрос ждал, другие могли пройти
+            dnsFailed = true
+        }
         if (answer == null) Log.w(TAG, "DNS не ответил, серверов: ${servers.size}")
         return answer
     }
@@ -206,18 +250,22 @@ class VkAdFilterService : VpnService() {
     }
 
     private fun close() {
-        synchronized(this) { tun = null }
-        running = false
+        synchronized(this) {
+            tun = null
+            running = false
+        }
     }
 
     /** Включился другой VPN. */
     override fun onRevoke() {
+        revokedAt = SystemClock.elapsedRealtime()
         close()
         stopSelf()
     }
 
     override fun onDestroy() {
         close()
+        learning?.save()
         learning = null
         pool.shutdown()
         super.onDestroy()
@@ -225,6 +273,7 @@ class VkAdFilterService : VpnService() {
 
     companion object {
         private const val TAG = "VkAdFilter"
+        const val REVOKE_PAUSE_MS = 5_000L
         private const val ACTION_STOP = "stop"
         private const val DNS = "10.111.0.2"
         private val BYPASS_DNS = setOf("1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "77.88.8.8", "77.88.8.1")
@@ -236,13 +285,17 @@ class VkAdFilterService : VpnService() {
         @Volatile var running = false
             private set
 
+        /** Когда VPN забрал кто-то другой: его туннель виден не сразу, и мы не должны отобрать VPN обратно. */
+        @Volatile var revokedAt = -REVOKE_PAUSE_MS
+            private set
+
         /** Android не разрешил приложению VPN — карточка на главном экране попросит ещё раз. */
         @Volatile var noConsent = false
 
         fun start(context: Context) = send(context, null)
 
         fun stop(context: Context) {
-            if (running) send(context, ACTION_STOP)
+            if (learning != null) send(context, ACTION_STOP)
         }
 
         private fun send(context: Context, action: String?) {

@@ -37,6 +37,15 @@ class LeaveCheckTest {
     }
 
     @Test
+    fun leavingDuringLaunchIsNotMissed() {
+        val check = LeaveCheck()
+        repeat(4) { check.next(targetVisible = true, targetActive = true) }
+        check.doubt() // нажали «Домой», но активное окно отстаёт
+        repeat(3) { assertEquals(Result.WAIT, check.next(targetVisible = true, targetActive = true)) }
+        assertEquals(Result.LEFT, check.untilDecision())
+    }
+
+    @Test
     fun lateActiveWindowDoesNotCancelLeave() {
         val check = LeaveCheck()
         repeat(2) { assertEquals(Result.WAIT, check.next(targetVisible = true, targetActive = true)) }

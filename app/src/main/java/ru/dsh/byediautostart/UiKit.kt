@@ -374,7 +374,13 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         setPadding(dp(2), dp(4), dp(2), dp(4))
         if (checked) setTypeface(typeface, Typeface.BOLD)
         val neon = ThemeManager.isNeon(context)
-        setTextColor(if (checked && !neon) accent else color(R.color.text_primary))
+        setTextColor(
+            when {
+                !checked -> color(R.color.text_primary)
+                neon -> color(R.color.palette_on_primary) // на ярком стекле светлый текст не читается
+                else -> accent
+            },
+        )
         val shape = GradientDrawable().apply {
             cornerRadius = dp(12).toFloat()
             setColor(if (checked) ColorUtils.setAlphaComponent(accent, 40) else 0)
@@ -411,6 +417,7 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         if (!ThemeManager.isNeon(context)) return@apply
         stateListAnimator = null // иначе Material сбрасывает подъём, а с ним и свечение
         Glass.main(this, 14)
+        setTextColor(color(R.color.palette_on_primary))
         typeface = Face.bold
         (parent as? LinearLayout)?.apply { clipChildren = false; clipToPadding = false }
     }

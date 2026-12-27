@@ -33,8 +33,9 @@ class VpnMonitor(context: Context, private val onChange: (() -> Unit)? = null) {
                     .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
                     // Builder по умолчанию требует NOT_VPN — с ним события о VPN не приходят.
                     .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-                    .build()
-                manager.registerNetworkCallback(request, callback, Handler(Looper.getMainLooper()))
+                // Без этого не видно VPN, который работает только для выбранных приложений.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) request.setIncludeOtherUidNetworks(true)
+                manager.registerNetworkCallback(request.build(), callback, Handler(Looper.getMainLooper()))
             } catch (e: Exception) {
                 // На некоторых прошивках VPN-callback недоступен — остаётся опрос раз в 30 секунд.
             }
@@ -44,9 +45,9 @@ class VpnMonitor(context: Context, private val onChange: (() -> Unit)? = null) {
     /** Работает ли чужой VPN; свой фильтр рекламы VK Видео не считается. */
     fun isVpnUp(): Boolean = detect()
 
-    /** UID приложения, которое сейчас держит VPN-сеть (Android 10+). */
+    /** UID приложения, которое сейчас держит VPN-сеть (Android 11+). */
     fun activeVpnUid(): Int? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val manager = cm ?: return null
         return try {
             manager.allNetworks.firstOrNull { network ->
@@ -61,7 +62,7 @@ class VpnMonitor(context: Context, private val onChange: (() -> Unit)? = null) {
     }
 
     private fun isOwn(caps: NetworkCapabilities): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) caps.ownerUid == Process.myUid() else VkAdFilterService.running
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) caps.ownerUid == Process.myUid() else VkAdFilterService.running
 
     private fun detect(): Boolean {
         val manager = cm ?: return false

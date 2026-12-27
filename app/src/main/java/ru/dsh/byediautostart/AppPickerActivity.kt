@@ -104,6 +104,8 @@ class AppPickerActivity : AppCompatActivity() {
                 val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
                 if (pkg == packageName || !seen.add(pkg)) return@mapNotNull null
                 if (pkg in otherList) return@mapNotNull null
+                // Браузеры в списки не сохраняются, поэтому и не предлагаем.
+                if (pkg in TargetPackages.BROWSERS) return@mapNotNull null
                 InstalledApp(
                     packageName = pkg,
                     label = info.loadLabel(pm).toString(),

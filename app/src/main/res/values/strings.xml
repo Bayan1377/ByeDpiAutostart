@@ -19,7 +19,7 @@
     <string name="byedpi_ok">ByeByeDPI: найден</string>
     <string name="byedpi_no">ByeByeDPI: не найден</string>
     <string name="permission_accessibility_why">Без доступа к экрану не видно, какое приложение открыто, и VPN не включается.</string>
-    <string name="permission_overlay_why">Без окон поверх приложений не показываются предупреждения.</string>
+    <string name="permission_overlay_why">Без этого Android не даёт включать VPN, когда программа не на экране.</string>
     <string name="permission_battery_why">Без отключения экономии система может остановить автоматизацию.</string>
     <string name="permission_byedpi_why">Без ByeByeDPI нечего включать для обхода DPI.</string>
 
@@ -53,7 +53,7 @@
     <string name="settings_screen_keep">Оставить VPN включённым</string>
     <string name="settings_appearance_title">Оформление</string>
     <string name="settings_wallpaper">Обои телефона фоном приложения</string>
-    <string name="settings_wallpaper_permission">Разрешите приложению доступ ко всем файлам — только так Android 13+ отдаёт настоящие обои. После разрешения включите переключатель ещё раз.</string>
+    <string name="settings_wallpaper_permission">Разрешите приложению доступ ко всем файлам — только так Android 11 и новее отдаёт настоящие обои. После разрешения обои появятся сами.</string>
     <string name="settings_dark_theme">Тёмная тема</string>
     <string name="settings_card_transparency">Прозрачность карточек: %1$d%%</string>
     <string name="settings_palette_title">Цвет акцента</string>
@@ -183,6 +183,15 @@
     <string name="vk_ads_switch">Убирать рекламу в роликах</string>
     <string name="vk_ads_hint">Пока открыто VK Видео, включается фильтр и горит значок VPN. Новую рекламу находит и закрывает сам, «Пропустить» и надпись «Лучше без VPN» убирает за вас. Рекламу, вставленную самим автором, не убирает. Если работает другой VPN, фильтр ждёт.</string>
     <string name="vk_ads_no_access">Пока не работает: нет разрешения на VPN.</string>
+    <string name="vk_ads_state_on">Сейчас: фильтр работает</string>
+    <string name="vk_ads_state_ready">Сейчас: готов, включится вместе с VK Видео</string>
+    <string name="vk_ads_state_other_vpn">Сейчас: ждёт — включён другой VPN</string>
+    <string name="vk_ads_state_target">Не включится: VK Видео есть в списке приложений для VPN</string>
+    <string name="vk_ads_state_no_watcher">Не работает: выключена служба доступности</string>
+    <string name="action_stop_vpn">Остановить VPN</string>
+    <string name="notifications_ok">Уведомления: разрешены</string>
+    <string name="notifications_no">Уведомления: запрещены</string>
+    <string name="permission_notifications_why">Без них не придёт предупреждение, если VPN не включился или автоматика остановилась.</string>
     <string name="vk_ads_no_dialog">Не удалось открыть запрос разрешения на VPN</string>
     <string name="quiet_video_no_settings">Не удалось открыть настройки доступа к уведомлениям</string>
     <string name="settings_ring_animation">Анимация кольца</string>

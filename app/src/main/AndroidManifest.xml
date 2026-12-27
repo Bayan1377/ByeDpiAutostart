@@ -169,6 +169,9 @@
         </receiver>
 
         <receiver
+            android:name=".ActionReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".ScheduleReceiver"
             android:exported="false" />
         <receiver
