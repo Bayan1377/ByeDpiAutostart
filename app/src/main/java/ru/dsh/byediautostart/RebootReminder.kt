@@ -94,7 +94,20 @@ object RebootReminder {
     internal fun nextDays(usedGb: Double, reached: Boolean): Int = if (reached) 1 else if (usedGb > 3) 5 else FIRST_DAYS
 
     internal fun title(usedGb: Double, reached: Boolean): String =
-        if (reached) "Пора перезагрузить телефон" else "Память: занято ${gb(usedGb)}"
+        if (reached) "Пора перезагрузить телефон" else usedTitle(usedGb)
+
+    /** Строка на главном экране. */
+    internal fun usedTitle(usedGb: Double?): String =
+        if (usedGb == null) "Память: нет данных" else "Память: занято ${gb(usedGb)}"
+
+    /** Подпись под ней. Порог могли пройти и между проверками. */
+    internal fun summary(usedGb: Double?, limitGb: Int, reached: Boolean, next: String): String = when {
+        limitGb == 0 -> "Напоминание о перезагрузке выключено"
+        usedGb != null && usedGb >= limitGb -> "Порог $limitGb ГБ достигнут · пора перезагрузить телефон"
+        reached -> "Порог $limitGb ГБ уже был достигнут · пора перезагрузить телефон"
+        usedGb == null -> "Телефон не показывает, сколько занято"
+        else -> "Порог $limitGb ГБ · проверка ${next.replace(' ', '\u00A0')}" // дату по строкам не рвём
+    }
 
     internal fun message(usedGb: Double, limitGb: Int, reached: Boolean, next: String): String = when {
         !reached -> "Порог $limitGb ГБ не достигнут, перезагрузка не нужна. Следующая проверка $next."

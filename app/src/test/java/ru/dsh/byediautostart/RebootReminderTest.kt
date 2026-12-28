@@ -39,4 +39,15 @@ class RebootReminderTest {
         val after = RebootReminder.message(5.8, 6, reached = true, next = "")
         assertTrue(after, after.contains("уже был достигнут") && after.contains("5,8 ГБ") && after.contains("Перезагрузите"))
     }
+
+    @Test
+    fun `строка на главном экране`() {
+        assertEquals("Память: занято 3,2 ГБ", RebootReminder.usedTitle(3.2))
+        assertEquals("Память: нет данных", RebootReminder.usedTitle(null))
+        assertEquals("Порог 6 ГБ · проверка 5\u00A0января", RebootReminder.summary(3.2, 6, reached = false, next = "5 января"))
+        assertFalse(RebootReminder.summary(null, 6, reached = false, next = "5 января").contains("проверка"))
+        assertTrue(RebootReminder.summary(6.0, 6, reached = false, next = "").contains("пора перезагрузить"))
+        assertTrue(RebootReminder.summary(2.0, 6, reached = true, next = "").contains("уже был достигнут · пора перезагрузить"))
+        assertTrue(RebootReminder.summary(9.0, 0, reached = false, next = "").contains("выключено"))
+    }
 }

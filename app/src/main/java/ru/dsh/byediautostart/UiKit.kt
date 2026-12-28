@@ -45,6 +45,9 @@ abstract class BaseScreenActivity : AppCompatActivity() {
     protected lateinit var contentView: LinearLayout
     protected abstract val screenTitle: String
 
+    /** Развёрнутые подсказки: перестройка экрана их не сворачивает. */
+    private val openHints = mutableSetOf<String>()
+
     /** Пункт nav_menu для разделов; null — вложенный экран со стрелкой «Назад». */
     protected open val navItem: Int? = null
     @get:DrawableRes
@@ -227,7 +230,7 @@ abstract class BaseScreenActivity : AppCompatActivity() {
     }
 
     /** Главная всегда внизу стопки, остальные разделы заменяют друг друга. */
-    protected fun openSection(item: Int) {
+    protected fun openSection(item: Int, extra: String? = null) {
         val target = when (item) {
             R.id.nav_profiles -> ProfilesActivity::class.java
             R.id.nav_history -> HistoryActivity::class.java
@@ -235,7 +238,7 @@ abstract class BaseScreenActivity : AppCompatActivity() {
             else -> MainActivity::class.java
         }
         startActivity(
-            Intent(this, target).addFlags(
+            Intent(this, target).apply { if (extra != null) putExtra(extra, true) }.addFlags(
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or
                     Intent.FLAG_ACTIVITY_NO_ANIMATION,
             ),
@@ -308,7 +311,7 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         parent: LinearLayout,
         iconColor: Int = accent,
         onClick: (() -> Unit)?,
-    ) {
+    ): LinearLayout {
         val row = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(56)
@@ -328,6 +331,7 @@ abstract class BaseScreenActivity : AppCompatActivity() {
             )
         }
         parent.addView(cardFor(row).apply { onClick?.let { action -> setOnClickListener { action() } } })
+        return texts
     }
 
     /** В неоновой теме у значков есть контурные двойники. */
@@ -453,6 +457,32 @@ abstract class BaseScreenActivity : AppCompatActivity() {
             setPadding(0, dp(4), 0, dp(4))
             parent.addView(this)
         }
+
+    /** Длинная подсказка: свёрнута до одной строки, нажатие разворачивает и сворачивает. */
+    protected fun addFoldedHint(value: String, parent: LinearLayout) {
+        val row = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(48)
+        }
+        val label = hint(value, row).apply {
+            layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val arrow = iconView(R.drawable.ic_chevron, color(R.color.text_secondary))
+        row.addView(arrow, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginStart = dp(8) })
+        fun show() {
+            val open = value in openHints
+            label.maxLines = if (open) Int.MAX_VALUE else 1
+            arrow.rotation = if (open) -90f else 90f
+            ViewCompat.setStateDescription(row, if (open) "Развёрнуто" else "Свёрнуто")
+        }
+        show()
+        row.setOnClickListener {
+            if (!openHints.remove(value)) openHints.add(value)
+            show()
+        }
+        parent.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+    }
 
     /** Строка истории: светится только включение, выключение приглушено. */
     protected fun addHistoryRow(parent: LinearLayout, event: HistoryEvent) {

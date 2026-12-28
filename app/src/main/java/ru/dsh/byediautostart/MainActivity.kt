@@ -46,6 +46,8 @@ class MainActivity : BaseScreenActivity() {
     private var tvTarget: TextView? = null
     private var tvService: TextView? = null
     private var tvVkState: TextView? = null
+    private var tvMemory: TextView? = null
+    private var tvMemoryNote: TextView? = null
     private var ringHolder: FrameLayout? = null
     private lateinit var updateBody: LinearLayout
     private lateinit var tvUpdateTitle: TextView
@@ -127,8 +129,8 @@ class MainActivity : BaseScreenActivity() {
         addRowCard(R.drawable.ic_bell, getString(R.string.alerts_title), alertsSummary(), right) {
             startActivity(Intent(this, AlertsActivity::class.java))
         }
+        addMemory(right)
         val allGranted = addPermissions(right)
-        if (isWide) addRecentEvents(right)
         if (!prefs.enabled || !allGranted) {
             hint(getString(R.string.hint_body), addCard("Как начать", left))
         }
@@ -221,7 +223,7 @@ class MainActivity : BaseScreenActivity() {
                 body.postDelayed({ if (!isFinishing && !isDestroyed) refresh() }, 300L)
             }
         })
-        hint(getString(R.string.quiet_video_hint), body)
+        addFoldedHint(getString(R.string.quiet_video_hint), body)
         if (prefs.quietVideo && !QuietVideoService.hasAccess(this)) {
             hint(getString(R.string.quiet_video_no_access), body)
             addButton(body, getString(R.string.quiet_video_grant)) { openNotificationAccess() }
@@ -243,7 +245,7 @@ class MainActivity : BaseScreenActivity() {
             setTextColor(color(R.color.text_primary))
             setOnCheckedChangeListener { _, checked -> if (checked) askVpnConsent() else setVkNoAds(false) }
         })
-        hint(getString(R.string.vk_ads_hint), body)
+        addFoldedHint(getString(R.string.vk_ads_hint), body)
         tvVkState = hint("", body).apply { setTextColor(color(R.color.text_primary)) }
         if (prefs.vkNoAds && VkAdFilterService.noConsent) {
             addButton(body, getString(R.string.quiet_video_grant)) { askVpnConsent() }
@@ -464,12 +466,25 @@ class MainActivity : BaseScreenActivity() {
         }
     }
 
-    private fun addRecentEvents(parent: LinearLayout) {
-        val card = addCard("Последние события", parent)
-        val events = HistoryStore.all(this).take(3)
-        if (events.isEmpty()) hint("Здесь появятся включения и выключения VPN", card)
-        events.forEach { addHistoryRow(card, it) }
-        (card.parent as View).setOnClickListener { openSection(R.id.nav_history) }
+    /** Сколько занято подкачки — то же число, что в «Настройках» и в напоминании о перезагрузке. */
+    private fun addMemory(parent: LinearLayout) {
+        val texts = addRowCard(R.drawable.ic_memory, "", "", parent) {
+            openSection(R.id.nav_settings, SettingsActivity.EXTRA_REBOOT)
+        }
+        tvMemory = texts.getChildAt(0) as TextView
+        tvMemoryNote = texts.getChildAt(1) as TextView
+    }
+
+    private fun updateMemory() {
+        val used = RebootReminder.usedGb()
+        val next = RebootReminder.date(prefs.rebootDue)
+        tvMemory?.setTextIfChanged(RebootReminder.usedTitle(used))
+        tvMemoryNote?.setTextIfChanged(RebootReminder.summary(used, prefs.rebootLimitGb, prefs.rebootReached, next))
+    }
+
+    /** Экран обновляется раз в секунду: одинаковый текст заново не раскладываем. */
+    private fun TextView.setTextIfChanged(value: String) {
+        if (text.toString() != value) text = value
     }
 
     private fun updateState() {
@@ -518,6 +533,7 @@ class MainActivity : BaseScreenActivity() {
         tvService?.text = serviceText
         tvVkState?.isVisible = prefs.vkNoAds
         tvVkState?.setText(VkAdFilter.status(this, up))
+        updateMemory()
         renderUpdate(UpdateChecker.state)
     }
 
