@@ -220,6 +220,8 @@ class BootReceiver : BroadcastReceiver() {
             action == Intent.ACTION_TIMEZONE_CHANGED
         ) {
             ScheduleManager.reschedule(context)
+            // Процесс мог запуститься раньше, чем система обновила номер загрузки.
+            RebootReminder.check(context)
             // Кнопки уже стоящих виджетов должны вести в новую версию.
             AutomationWidgetProvider.updateAll(context)
             val prefs = Prefs(context)

@@ -2,6 +2,7 @@ package ru.dsh.byediautostart
 
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.net.Uri
@@ -57,6 +58,7 @@ class SettingsActivity : BaseScreenActivity() {
         buildScreenSection(left)
         buildVpnSection(left)
         buildDataSection(left)
+        buildRebootSection(right)
         // «Как начать» всегда доступна в настройках, независимо от состояния автоматизации и разрешений.
         val howTo = addCard("Как начать", right)
         hint(getString(R.string.hint_body), howTo)
@@ -105,6 +107,25 @@ class SettingsActivity : BaseScreenActivity() {
             }
         })
         hint("Если выключено, VPN гаснет сразу при блокировке или сне.", body)
+    }
+
+    private fun buildRebootSection(parent: LinearLayout) {
+        val body = addCard(getString(R.string.reboot_title), parent)
+        val limits = RebootReminder.LIMITS
+        choices(body, limits.map { if (it == 0) "Нет" else "$it ГБ" }, limits.indexOf(prefs.rebootLimitGb)) {
+            RebootReminder.setLimit(this, limits[it])
+            refresh()
+        }
+        val used = RebootReminder.usedGb()
+        val now = if (used == null) getString(R.string.reboot_unknown) else getString(R.string.reboot_used, RebootReminder.gb(used))
+        val next = if (prefs.rebootLimitGb == 0) "" else " " + getString(R.string.reboot_next, RebootReminder.date(prefs.rebootDue))
+        hint(now + next, body)
+        hint(getString(R.string.reboot_hint), body)
+        if (intent.getBooleanExtra(EXTRA_REBOOT, false)) {
+            // Пришли из уведомления: на узком экране карточка ниже края. Один раз, дальше не прокручиваем.
+            intent.removeExtra(EXTRA_REBOOT)
+            body.post { body.requestRectangleOnScreen(Rect(0, 0, body.width, body.height), true) }
+        }
     }
 
     private fun buildDataSection(parent: LinearLayout) {
@@ -312,4 +333,8 @@ class SettingsActivity : BaseScreenActivity() {
             setTextColor(color(R.color.text_primary))
             buttonTintList = ColorStateList.valueOf(accent)
         }
+
+    companion object {
+        const val EXTRA_REBOOT = "reboot"
+    }
 }

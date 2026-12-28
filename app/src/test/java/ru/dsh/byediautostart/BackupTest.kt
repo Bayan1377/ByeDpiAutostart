@@ -12,6 +12,8 @@ class BackupTest {
         assertEquals(true, BackupManager.convert("enabled", true))
         assertEquals(15_000L, BackupManager.convert("shutdown_delay_ms", 15_000))
         assertEquals(28, BackupManager.convert("card_transparency", 28L))
+        assertEquals(6L, BackupManager.convert("reboot_limit_gb", 6))
+        assertNull(BackupManager.convert("reboot_due", 5L))
         assertEquals(setOf("a", "b"), BackupManager.convert("targets", listOf("a", "b")))
     }
 

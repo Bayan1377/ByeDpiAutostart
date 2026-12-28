@@ -60,6 +60,24 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_VK_NO_ADS, false)
         set(value) = sp.edit().putBoolean(KEY_VK_NO_ADS, value).apply()
 
+    /** С какой занятой подкачки (ГБ) предлагать перезагрузку; 0 — не напоминать. */
+    var rebootLimitGb: Int
+        get() = sp.getLong(KEY_REBOOT_LIMIT, 0L).toInt().takeIf { it in RebootReminder.LIMITS } ?: 0
+        set(value) = sp.edit().putLong(KEY_REBOOT_LIMIT, value.toLong()).apply()
+
+    /** Номер загрузки телефона, к которой относятся срок и «порог достигнут»: после перезагрузки он другой. */
+    val rebootBoot: Long get() = sp.getLong(KEY_REBOOT_BOOT, -1L)
+
+    /** Когда проверять память, в миллисекундах с загрузки телефона. */
+    val rebootDue: Long get() = sp.getLong(KEY_REBOOT_DUE, 0L)
+    val rebootReached: Boolean get() = sp.getBoolean(KEY_REBOOT_REACHED, false)
+
+    fun startReboot(boot: Long, due: Long) =
+        sp.edit().putLong(KEY_REBOOT_BOOT, boot).putLong(KEY_REBOOT_DUE, due).putBoolean(KEY_REBOOT_REACHED, false).apply()
+
+    fun saveReboot(due: Long, reached: Boolean) =
+        sp.edit().putLong(KEY_REBOOT_DUE, due).putBoolean(KEY_REBOOT_REACHED, reached).apply()
+
     /** Выбор VPN: auto / byedpi / custom. */
     var vpnMode: String
         get() = sp.getString(KEY_VPN_MODE, VPN_MODE_AUTO) ?: VPN_MODE_AUTO
@@ -224,6 +242,10 @@ class Prefs(context: Context) {
     private const val KEY_RING_ANIMATION = "ring_animation"
         private const val KEY_QUIET_VIDEO = "quiet_video"
         private const val KEY_VK_NO_ADS = "vk_no_ads"
+        private const val KEY_REBOOT_LIMIT = "reboot_limit_gb"
+        private const val KEY_REBOOT_BOOT = "reboot_boot"
+        private const val KEY_REBOOT_DUE = "reboot_due"
+        private const val KEY_REBOOT_REACHED = "reboot_reached"
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
         private const val KEY_LAST_BYE_DPI_PROMPT = "last_byedpi_prompt"
         private const val KEY_LATEST_VERSION = "latest_version"

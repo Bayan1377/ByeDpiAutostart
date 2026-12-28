@@ -18,6 +18,7 @@ object Notifications {
     private const val CHANNEL_RUN = "automation"
     private const val CHANNEL_PROBLEMS = "problems"
     private const val CHANNEL_ALERTS = "alerts"
+    private const val CHANNEL_MEMORY = "memory"
 
     const val ID_RUN = 1
     const val ID_VPN = 10
@@ -26,6 +27,7 @@ object Notifications {
     const val ID_NO_INTERNET = 13
     const val ID_STRATEGY = 14
     const val ID_ACCESSIBILITY = 15
+    const val ID_MEMORY = 16
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -34,6 +36,9 @@ object Notifications {
         )
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_PROBLEMS, context.getString(R.string.notif_channel_problems), NotificationManager.IMPORTANCE_DEFAULT)
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_MEMORY, context.getString(R.string.reboot_title), NotificationManager.IMPORTANCE_DEFAULT)
         )
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ALERTS, context.getString(R.string.notif_channel_alerts), NotificationManager.IMPORTANCE_HIGH)
@@ -138,6 +143,26 @@ object Notifications {
         val notification = builder.build()
         notification.contentIntent = content
         notify(context, ID_ACCESSIBILITY, notification)
+    }
+
+    /** Итог проверки памяти; нажатие открывает карточку в настройках. */
+    fun memory(context: Context, title: String, text: String) {
+        val open = PendingIntent.getActivity(
+            context,
+            -41,
+            Intent(context, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_REBOOT, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_MEMORY)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        notify(context, ID_MEMORY, notification)
     }
 
     fun clearProblems(context: Context) {

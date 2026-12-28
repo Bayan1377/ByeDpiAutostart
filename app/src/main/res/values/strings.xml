@@ -157,6 +157,11 @@
     <string name="byedpi_install_failed">Не удалось скачать ByeByeDPI: %1$s</string>
     <string name="byedpi_install_permission">Разрешите установку из этого приложения и повторите</string>
     <string name="byedpi_install_busy">Загрузка уже идёт</string>
+    <string name="reboot_title">Напоминать о перезагрузке</string>
+    <string name="reboot_used">Сейчас занято %1$s подкачки.</string>
+    <string name="reboot_unknown">Телефон не показывает, сколько занято подкачки.</string>
+    <string name="reboot_next">Следующая проверка %1$s.</string>
+    <string name="reboot_hint">За недели без перезагрузки память заполняется. Первая проверка через 7 дней после включения телефона (если он работает дольше — сразу), дальше раз в 5–7 дней: придёт уведомление, сколько занято. С выбранного порога — каждый день, с предложением перезагрузить телефон.</string>
     <string name="notif_missing_title">ByeByeDPI не найден</string>
     <string name="notif_missing_text">Установите официальный ByeByeDPI (io.github.romanvht.byedpi).</string>
 

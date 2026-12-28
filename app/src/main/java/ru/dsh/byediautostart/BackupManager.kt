@@ -84,6 +84,7 @@ object BackupManager {
         VkAdFilter.reload(context)
         if (p.enabled) WatchdogService.start(context) else WatchdogService.stop(context)
         ScheduleManager.reschedule(context)
+        RebootReminder.check(context)
         AutomationWidgetProvider.updateAll(context)
         TileHelper.requestUpdate(context)
         return values.size
@@ -93,7 +94,7 @@ object BackupManager {
         "enabled", "dark_theme", "ring_animation", "quiet_video", "vk_no_ads", "defaults_initialized",
         "screen_off_keep_vpn", "schedule_enabled", "wallpaper_background",
     )
-    private val LONGS = setOf("shutdown_delay_ms")
+    private val LONGS = setOf("shutdown_delay_ms", "reboot_limit_gb")
     private val SETS = setOf("targets", "vpn_targets")
     private val STRINGS = setOf(
         "theme_style", "vpn_mode", "custom_vpn_package", "per_app_delays", "active_profile_id", "palette",

@@ -13,6 +13,7 @@ class App : Application() {
         AutomationController.attach(this)
         ScheduleManager.applyDue(this)
         ScheduleManager.scheduleNextAlarm(this)
+        RebootReminder.check(this)
         UpdateChecker.init(this)
     }
 }
