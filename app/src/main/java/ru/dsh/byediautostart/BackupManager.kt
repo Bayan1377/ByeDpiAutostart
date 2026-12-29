@@ -90,7 +90,8 @@ object BackupManager {
     }
 
     private val BOOLEANS = setOf(
-        "enabled", "dark_theme", "ring_animation", "quiet_video", "vk_no_ads", "defaults_initialized",
+        "enabled", "dark_theme", "ring_animation", "quiet_video", "vk_no_ads", "vk_skip_ads", "vk_close_note",
+        "defaults_initialized",
         "screen_off_keep_vpn", "schedule_enabled", "wallpaper_background",
     )
     private val LONGS = setOf("shutdown_delay_ms", "reboot_limit_gb")

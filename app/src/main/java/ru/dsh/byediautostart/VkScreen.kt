@@ -10,34 +10,41 @@ import android.view.accessibility.AccessibilityNodeInfo
  * Смотрит только окна VK Видео и только при включённом «VK Видео без рекламы»; ничего не хранит.
  */
 object VkScreen {
+    private const val ERROR_MS = 4_500L
     private const val TAG = "VkAdFilter"
     private const val ID = "${VkAdFilter.PACKAGE}:id/"
     private val AD = listOf("video_ad_title", "video_ad_skip", "video_ad_progress_bar", "video_ad_pip_title")
     private val ERROR = listOf("error_button", "error_retry")
 
-    private val NOTE = Regex("(без|without) VPN", RegexOption.IGNORE_CASE)
+    /** В самом VK Видео перед «VPN» стоит неразрывный пробел. */
+    private val NOTE = Regex("(без|without)[\\s\\u00A0]+VPN", RegexOption.IGNORE_CASE)
+
+    fun isVpnNote(text: CharSequence?) = text != null && NOTE.containsMatchIn(text)
 
     private var adOn = false
-    private var errors = 0
+    /** С какого времени на экране ошибка; 0 — её нет. */
+    private var errorAt = 0L
     private var offline = false
     private var skippedAt = 0L
     private var closedAt = 0L
 
     fun reset() {
         adOn = false
-        errors = 0
+        errorAt = 0L
         offline = false
     }
 
-    fun scan(watcher: AppWatcherService) {
+    /** Возвращает, идёт ли реклама: тогда смотреть нужно чаще, чтобы сразу нажать «Пропустить». */
+    fun scan(watcher: AppWatcherService): Boolean {
         val now = SystemClock.elapsedRealtime()
         var ad = false
         var error = false
+        val prefs = Prefs(watcher)
         try {
             for (root in watcher.roots(VkAdFilter.PACKAGE)) {
                 if (AD.any { root.shown(it) != null }) ad = true
-                skipAd(root, now)
-                closeVpnNote(watcher, root, now)
+                if (prefs.vkSkipAds) skipAd(watcher, root, now)
+                if (prefs.vkCloseNote) closeVpnNote(watcher, root, now)
                 if (ERROR.any { root.shown(it) != null }) error = true
             }
         } catch (e: Exception) {
@@ -45,22 +52,24 @@ object VkScreen {
         }
         // Ошибка мелькает и при обычной загрузке, поэтому верим ей не сразу.
         val learning = VkAdFilterService.learning
-        errors = if (error) errors + 1 else 0
+        errorAt = if (!error) 0L else if (errorAt == 0L) now else errorAt
         // Связь пропадала — адреса ни при чём, пока эта ошибка не исчезнет с экрана.
         offline = error && (offline || learning?.online() != true)
-        if (errors >= 4 && !offline) learning?.broken(now)
+        if (error && now - errorAt >= ERROR_MS && !offline) learning?.broken(now)
         if (ad) learning?.ad(!adOn, now) else if (!error) learning?.quiet(now)
         if (ad && !adOn) Log.i(TAG, "На экране реклама")
         adOn = ad
+        return ad
     }
 
-    private fun skipAd(root: AccessibilityNodeInfo, now: Long) {
+    private fun skipAd(watcher: AppWatcherService, root: AccessibilityNodeInfo, now: Long) {
         if (now - skippedAt < 2_000L) return
         val button = root.shown("video_ad_skip") ?: return
         if (!AdLearner.canSkip(texts(button))) return
         val target = generateSequence(button) { it.parent }.take(3).firstOrNull { it.isClickable && it.isEnabled } ?: return
         if (target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             skippedAt = now
+            VkStats.onSkipped(watcher)
             Log.i(TAG, "Нажато «Пропустить»")
         }
     }
@@ -70,7 +79,7 @@ object VkScreen {
         if (now - closedAt < 1_200L) return
         // Ролик с такими же словами в названии не трогаем: нужна именно всплывающая надпись.
         val note = root.findAccessibilityNodeInfosByText("VPN").asSequence()
-            .filter { it.isVisibleToUser && NOTE.containsMatchIn(it.text ?: "") }
+            .filter { it.isVisibleToUser && isVpnNote(it.text) }
             .mapNotNull { text -> generateSequence(text) { it.parent }.take(6).firstOrNull(::isNote) }
             .firstOrNull() ?: return
         closedAt = now

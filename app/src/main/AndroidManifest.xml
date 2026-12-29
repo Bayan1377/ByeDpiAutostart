@@ -145,6 +145,10 @@
             android:exported="false"
             android:label="Расписание" />
         <activity
+            android:name=".VblokActivity"
+            android:exported="false"
+            android:label="ВблоК" />
+        <activity
             android:name=".HistoryActivity"
             android:exported="false"
             android:label="История работы" />

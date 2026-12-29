@@ -173,8 +173,8 @@
     <string name="quiet_video_access_text">Без него Android не даёт отключить звук уведомлений и узнать, какой плеер играет. Содержимое уведомлений приложение не читает, не хранит и не отправляет.</string>
     <string name="vk_ads_title">VK Видео без рекламы</string>
     <string name="vk_ads_switch">Убирать рекламу в роликах</string>
-    <string name="vk_ads_hint">Пока открыто VK Видео, включается фильтр и горит значок VPN. Новую рекламу находит и закрывает сам, «Пропустить» и надпись «Лучше без VPN» убирает за вас. Рекламу, вставленную самим автором, не убирает. Если работает другой VPN, фильтр ждёт.</string>
-    <string name="vk_ads_no_access">Пока не работает: нет разрешения на VPN.</string>
+    <string name="vk_ads_hint">Пока открыто VK Видео, включается фильтр и горит значок VPN. Он работает внутри телефона: видео идёт напрямую. Новую рекламу фильтр находит и закрывает сам. Рекламу, вставленную самим автором, не убирает. Если работает другой VPN, фильтр ждёт.</string>
+    <string name="vk_ads_no_access">Не работает: нет разрешения на VPN</string>
     <string name="vk_ads_state_on">Сейчас: фильтр работает</string>
     <string name="vk_ads_state_ready">Сейчас: готов, включится вместе с VK Видео</string>
     <string name="vk_ads_state_other_vpn">Сейчас: ждёт — включён другой VPN</string>
@@ -188,4 +188,23 @@
     <string name="quiet_video_no_settings">Не удалось открыть настройки доступа к уведомлениям</string>
     <string name="settings_ring_animation">Анимация кольца</string>
     <string name="settings_ring_animation_hint">Если выключить, кольцо светится, но не движется: батарея тратится меньше.</string>
+    <string name="nav_vblok">ВблоК</string>
+    <string name="vk_ads_state_off">Фильтр выключен</string>
+    <string name="vk_ads_state_no_app">Не работает: VK Видео не установлено</string>
+    <string name="vblok_need_vpn">Через VPN закрывается реклама. Android спросит разрешение один раз.</string>
+    <string name="vblok_need_vk">Без VK Видео блокировать нечего.</string>
+    <string name="vblok_vpn_no">VPN: не разрешён</string>
+    <string name="vblok_vk_no">VK Видео: не установлено</string>
+    <string name="vblok_missing">Чего не хватает: %1$d</string>
+    <string name="vblok_allow">Разрешить</string>
+    <string name="vblok_open_vk">Открыть VK Видео</string>
+    <string name="vblok_blocked">Закрыто рекламных запросов: %1$d</string>
+    <string name="vblok_skipped">Нажато «Пропустить»: %1$d</string>
+    <string name="vblok_options">Дополнительно</string>
+    <string name="vblok_skip">Нажимать «Пропустить»</string>
+    <string name="vblok_skip_hint">Если реклама всё же появилась, пропускает её, как только появится кнопка.</string>
+    <string name="vblok_note">Закрывать «Лучше без VPN»</string>
+    <string name="vblok_note_hint">Смахивает эту надпись в VK Видео.</string>
+    <string name="vblok_about">Как работает</string>
+    <string name="vblok_open_failed">Не удалось открыть</string>
 </resources>

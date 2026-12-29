@@ -3,9 +3,12 @@ package ru.dsh.byediautostart
 /** Разбор и сборка пакетов для «VK Видео без рекламы». Без Android API — проверяется автотестами. */
 object AdPackets {
 
-    /** Рекламные серверы и шифрованный DNS, через который VK Видео узнаёт их адреса в обход фильтра. */
-    private val BLOCKED = setOf(
+    private val ADS = setOf(
         "ad.mail.ru", "sdk.mail.ru", "mradx.net", "mradx.ru", "target.my.com", "my.target.com", "adriver.ru",
+    )
+
+    /** Шифрованный DNS, через который VK Видео узнаёт адреса рекламы в обход фильтра. */
+    private val DNS_BYPASS = setOf(
         "dns.google", "dns.google.com", "dot.dns.yandex.net", "cloudflare-dns.com",
     )
 
@@ -15,7 +18,12 @@ object AdPackets {
         "my.target.com", "ad.adriver.ru",
     )
 
-    fun isBlocked(name: String) = BLOCKED.any { name == it || name.endsWith(".$it") }
+    fun isBlocked(name: String) = ADS.has(name) || isDnsBypass(name)
+    fun isDnsBypass(name: String) = DNS_BYPASS.has(name)
+    private fun Set<String>.has(name: String) = any { name == it || name.endsWith(".$it") }
+
+    /** Куда идёт пакет IPv4. */
+    fun target(p: ByteArray) = (16..19).joinToString(".") { (p[it].toInt() and 255).toString() }
 
     fun isIpv4(p: ByteArray) = p.size >= 28 && (p[0].toInt() shr 4 and 15) == 4
     fun headerSize(p: ByteArray) = (p[0].toInt() and 15) * 4

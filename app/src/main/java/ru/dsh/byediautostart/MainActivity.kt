@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.net.Uri
-import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -21,7 +20,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.FrameLayout
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
@@ -46,7 +44,6 @@ class MainActivity : BaseScreenActivity() {
     private var tvVpn: TextView? = null
     private var tvTarget: TextView? = null
     private var tvService: TextView? = null
-    private var tvVkState: TextView? = null
     private var tvMemory: TextView? = null
     private var tvMemoryNote: TextView? = null
     private var ringHolder: FrameLayout? = null
@@ -114,7 +111,6 @@ class MainActivity : BaseScreenActivity() {
         addRing(left)
         if (!ThemeManager.isNeon(this)) addAutomation(left)
         addQuietVideo(left)
-        addVkNoAds(left)
         addUpdateCard(right)
         addVpnChoice(right)
         addRowCard(
@@ -236,49 +232,6 @@ class MainActivity : BaseScreenActivity() {
             hint(getString(R.string.quiet_video_no_access), body)
             addButton(body, getString(R.string.quiet_video_grant)) { openNotificationAccess() }
         }
-    }
-
-    private val vpnConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == RESULT_OK) setVkNoAds(true)
-        refresh()
-    }
-
-    private fun addVkNoAds(parent: LinearLayout) {
-        if (packageManager.getLaunchIntentForPackage(VkAdFilter.PACKAGE) == null) return
-        val body = addCard(getString(R.string.vk_ads_title), parent)
-        body.addView(MaterialSwitch(this).apply {
-            text = getString(R.string.vk_ads_switch)
-            isChecked = prefs.vkNoAds
-            minHeight = dp(48)
-            setTextColor(color(R.color.text_primary))
-            setOnCheckedChangeListener { _, checked -> if (checked) askVpnConsent() else setVkNoAds(false) }
-        })
-        addFoldedHint(getString(R.string.vk_ads_hint), body)
-        tvVkState = hint("", body).apply { setTextColor(color(R.color.text_primary)) }
-        if (prefs.vkNoAds && VkAdFilterService.noConsent) {
-            addButton(body, getString(R.string.quiet_video_grant)) { askVpnConsent() }
-        }
-    }
-
-    /** Разрешение на VPN Android спрашивает один раз. */
-    private fun askVpnConsent() {
-        // prepare() отобрал бы VPN у работающего приложения; разрешение тогда проверим при первом включении фильтра.
-        val ask = if (vpnMonitor.isVpnUp() && !VkAdFilterService.noConsent) null else VpnService.prepare(this)
-        if (ask == null) {
-            setVkNoAds(true)
-            return
-        }
-        try {
-            vpnConsent.launch(ask)
-        } catch (e: Exception) {
-            Toast.makeText(this, R.string.vk_ads_no_dialog, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun setVkNoAds(on: Boolean) {
-        prefs.vkNoAds = on
-        if (on) VkAdFilterService.noConsent = false
-        VkAdFilter.reload(this)
     }
 
     private fun askNotificationAccess() {
@@ -493,11 +446,6 @@ class MainActivity : BaseScreenActivity() {
         tvMemoryNote?.setTextIfChanged(RebootReminder.summary(used, prefs.rebootLimitGb, prefs.rebootReached, next))
     }
 
-    /** Экран обновляется раз в секунду: одинаковый текст заново не раскладываем. */
-    private fun TextView.setTextIfChanged(value: String) {
-        if (text.toString() != value) text = value
-    }
-
     private fun updateState() {
         val up = vpnMonitor.isVpnUp()
         AutomationState.vpnUp = up
@@ -546,8 +494,6 @@ class MainActivity : BaseScreenActivity() {
             }
         }
         tvService?.setTextIfChanged(serviceText)
-        tvVkState?.isVisible = prefs.vkNoAds
-        tvVkState?.setTextIfChanged(getString(VkAdFilter.status(this, up)))
         updateMemory()
         val update = UpdateChecker.state
         if (update != shownUpdate) {

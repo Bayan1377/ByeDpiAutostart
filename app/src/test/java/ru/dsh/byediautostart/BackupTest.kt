@@ -10,6 +10,8 @@ class BackupTest {
     @Test
     fun `настройки читаются в своём типе`() {
         assertEquals(true, BackupManager.convert("enabled", true))
+        assertEquals(false, BackupManager.convert("vk_skip_ads", false))
+        assertEquals(false, BackupManager.convert("vk_close_note", false))
         assertEquals(15_000L, BackupManager.convert("shutdown_delay_ms", 15_000))
         assertEquals(6L, BackupManager.convert("reboot_limit_gb", 6))
         assertNull(BackupManager.convert("reboot_due", 5L))

@@ -101,7 +101,8 @@ abstract class BaseScreenActivity : AppCompatActivity() {
                     val wrap = FrameLayout(this)
                     railWrap = wrap
                     // Фиксированная высота: Material NavigationRail иначе растягивается на весь экран.
-                    wrap.addView(nav, FrameLayout.LayoutParams(MATCH, dp(300), Gravity.CENTER))
+                    val height = minOf(370, resources.configuration.screenHeightDp - 8)
+                    wrap.addView(nav, FrameLayout.LayoutParams(MATCH, dp(height), Gravity.CENTER))
                     body.addView(wrap, LinearLayout.LayoutParams(dp(104), MATCH).apply {
                         setMargins(dp(8), 0, 0, 0)
                     })
@@ -197,7 +198,9 @@ abstract class BaseScreenActivity : AppCompatActivity() {
 
     private fun setupNav(nav: NavigationBarView, current: Int): NavigationBarView = nav.apply {
         inflateMenu(R.menu.nav_menu)
-        labelVisibilityMode = NavigationBarView.LABEL_VISIBILITY_LABELED
+        // Телефон боком: пять пунктов с подписями в низкое боковое меню не помещаются.
+        val low = this is NavigationRailView && resources.configuration.screenHeightDp < 380
+        labelVisibilityMode = if (low) NavigationBarView.LABEL_VISIBILITY_UNLABELED else NavigationBarView.LABEL_VISIBILITY_LABELED
         if (ThemeManager.isNeon(this@BaseScreenActivity)) {
             background = Glass.nav()
             backgroundTintList = null
@@ -233,6 +236,7 @@ abstract class BaseScreenActivity : AppCompatActivity() {
     /** Главная всегда внизу стопки, остальные разделы заменяют друг друга. */
     protected fun openSection(item: Int, extra: String? = null) {
         val target = when (item) {
+            R.id.nav_vblok -> VblokActivity::class.java
             R.id.nav_profiles -> ProfilesActivity::class.java
             R.id.nav_history -> HistoryActivity::class.java
             R.id.nav_settings -> SettingsActivity::class.java
@@ -557,6 +561,11 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         }
     }
 
+    /** Экран обновляется раз в секунду: одинаковый текст заново не раскладываем. */
+    protected fun TextView.setTextIfChanged(value: String) {
+        if (text.toString() != value) text = value
+    }
+
     protected fun color(res: Int): Int = ContextCompat.getColor(this, res)
 
     protected fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -567,6 +576,7 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         const val RAIL_DP = 88
         const val COLUMN_GAP_DP = 14
         val NEON_ICONS = mapOf(
+            R.drawable.ic_block to R.drawable.ic_block_line,
             R.drawable.ic_people to R.drawable.ic_people_line,
             R.drawable.ic_history to R.drawable.ic_history_line,
             R.drawable.ic_settings to R.drawable.ic_tune_line,
@@ -575,6 +585,7 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         )
         val NEON_NAV_ICONS = mapOf(
             R.id.nav_home to R.drawable.ic_home_line,
+            R.id.nav_vblok to R.drawable.ic_block_line,
             R.id.nav_profiles to R.drawable.ic_people_line,
             R.id.nav_history to R.drawable.ic_history_line,
             R.id.nav_settings to R.drawable.ic_tune_line,

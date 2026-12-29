@@ -14,22 +14,35 @@ object VkAdFilter {
     const val PACKAGE = "com.vk.vkvideo"
     private const val LEAVE_MS = 3_000L
     private const val POLL_MS = 1_500L
+    /** Пока идёт реклама, ждём кнопку «Пропустить». */
+    private const val AD_POLL_MS = 300L
 
     private val main = Handler(Looper.getMainLooper())
     private val check = Runnable { check() }
     private var seenAt = 0L
 
+    /** Приложение, открытое после VK Видео: как только оно видно, а VK Видео нет, VPN больше не нужен. */
+    private var next: String? = null
+
     /** Событие об окнах: [opened] — приложение, которое только что открылось. */
-    fun onWindows(context: Context, opened: String?) {
-        if (!VkAdFilterService.running && !Prefs(context).vkNoAds) return
+    fun onWindows(watcher: AppWatcherService, opened: String?) {
+        if (!VkAdFilterService.running && !Prefs(watcher).vkNoAds) return
+        if (opened != null) next = opened.takeIf { it != PACKAGE }
         if (opened == PACKAGE) {
             seenAt = SystemClock.elapsedRealtime()
-            startIfFree(context) // сразу: реклама запрашивается вместе с роликом
+            startIfFree(watcher) // сразу: реклама запрашивается вместе с роликом
+        } else if (opened != null && VkAdFilterService.running) {
+            // Уже видно другое приложение: освобождаем VPN сразу, его может ждать YouTube через ByeByeDPI.
+            if (left(watcher.visiblePackages())) {
+                main.removeCallbacks(check)
+                VkAdFilterService.stop(watcher)
+                return
+            }
         }
         if (opened == PACKAGE || VkAdFilterService.running) schedule(300L)
     }
 
-    /** Что сейчас с фильтром — строка для карточки на главном экране. */
+    /** Что сейчас с фильтром — строка для вкладки «ВблоК». */
     fun status(context: Context, otherVpn: Boolean): Int = when {
         !AppWatcherService.isOperational(context) -> R.string.vk_ads_state_no_watcher
         VkAdFilterService.noConsent -> R.string.vk_ads_no_access
@@ -44,15 +57,18 @@ object VkAdFilter {
         VkAdFilterService.stop(context)
     }
 
-    /** Переключатель изменили. */
+    /** Переключатель изменили или экран разблокировали. */
     fun reload(context: Context) {
         if (!Prefs(context).vkNoAds) {
             onScreenOff(context)
             return
         }
+        AdServers.prepare(context)
         seenAt = SystemClock.elapsedRealtime() // сразу после разблокировки окон ещё не видно
         schedule(0L)
     }
+
+    private fun left(apps: List<String>) = next in apps && PACKAGE !in apps
 
     private fun schedule(delay: Long) {
         main.removeCallbacks(check)
@@ -62,20 +78,22 @@ object VkAdFilter {
     private fun check() {
         val watcher = AppWatcherService.instance
         val now = SystemClock.elapsedRealtime()
-        val visible = watcher != null && PACKAGE in watcher.visiblePackages()
+        val apps = watcher?.visiblePackages().orEmpty()
+        val visible = PACKAGE in apps
+        var ad = false
         if (visible) seenAt = now
         when {
             visible -> {
                 startIfFree(watcher!!)
-                if (Prefs(watcher).vkNoAds) VkScreen.scan(watcher)
+                if (Prefs(watcher).vkNoAds) ad = VkScreen.scan(watcher)
             }
             // Во время анимации окон не видно, поэтому выключаем не сразу.
-            now - seenAt >= LEAVE_MS -> {
+            left(apps) || now - seenAt >= LEAVE_MS -> {
                 watcher?.let { VkAdFilterService.stop(it) }
                 return
             }
         }
-        schedule(POLL_MS)
+        schedule(if (ad) AD_POLL_MS else POLL_MS)
     }
 
     private fun startIfFree(context: Context) {

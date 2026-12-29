@@ -60,6 +60,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_VK_NO_ADS, false)
         set(value) = sp.edit().putBoolean(KEY_VK_NO_ADS, value).apply()
 
+    /** Нажимать «Пропустить» в рекламе VK Видео. Пока не выбрано — как сам фильтр: выключен у новых, включён у тех, кто им уже пользовался. */
+    var vkSkipAds: Boolean
+        get() = sp.getBoolean(KEY_VK_SKIP_ADS, vkNoAds)
+        set(value) = sp.edit().putBoolean(KEY_VK_SKIP_ADS, value).apply()
+
+    /** Смахивать в VK Видео надпись «Лучше без VPN». Пока не выбрано — как сам фильтр. */
+    var vkCloseNote: Boolean
+        get() = sp.getBoolean(KEY_VK_CLOSE_NOTE, vkNoAds)
+        set(value) = sp.edit().putBoolean(KEY_VK_CLOSE_NOTE, value).apply()
+
     /** С какой занятой подкачки (ГБ) предлагать перезагрузку; 0 — не напоминать. */
     var rebootLimitGb: Int
         get() = sp.getLong(KEY_REBOOT_LIMIT, 0L).toInt().takeIf { it in RebootReminder.LIMITS } ?: 0
@@ -233,6 +243,8 @@ class Prefs(context: Context) {
         private const val KEY_RING_ANIMATION = "ring_animation"
         private const val KEY_QUIET_VIDEO = "quiet_video"
         private const val KEY_VK_NO_ADS = "vk_no_ads"
+        private const val KEY_VK_SKIP_ADS = "vk_skip_ads"
+        private const val KEY_VK_CLOSE_NOTE = "vk_close_note"
         private const val KEY_REBOOT_LIMIT = "reboot_limit_gb"
         private const val KEY_REBOOT_BOOT = "reboot_boot"
         private const val KEY_REBOOT_DUE = "reboot_due"

@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
-import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -14,9 +13,7 @@ import android.system.StructPollfd
 import android.util.Log
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.net.DatagramPacket
 import java.net.DatagramSocket
-import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -65,7 +62,7 @@ class VkAdFilterService : VpnService() {
             learner.onAdGoesOn(now)
         }
 
-        fun online() = !dnsFailed && realNetwork() != null
+        fun online() = !dnsFailed && AdServers.realNetwork(this@VkAdFilterService) != null
 
         fun quiet(now: Long) {
             if (learner.settle(now)) save()
@@ -98,17 +95,15 @@ class VkAdFilterService : VpnService() {
 
     /** Сначала туннель с прошлыми адресами — VK Видео ждать не станет, затем уточняем их. */
     private fun open() {
-        val known = store.getStringSet("servers", emptySet()).orEmpty()
+        val known = AdServers.known(this)
         if (!establish(known)) {
             close()
             stopSelf()
             return
         }
         pool.execute {
-            val fresh = adAddresses()
-            if (fresh.isEmpty()) return@execute
-            store.edit().putStringSet("servers", fresh).apply()
-            if (!known.containsAll(fresh)) synchronized(this) { if (tun != null) establish(fresh) }
+            // Туннель перезапускаем, только если появились новые адреса.
+            if (!known.containsAll(AdServers.refresh(this))) synchronized(this) { if (tun != null) establish(AdServers.known(this)) }
         }
     }
 
@@ -166,6 +161,8 @@ class VkAdFilterService : VpnService() {
             if (!AdPackets.isIpv4(p)) return
             if (AdPackets.isTcp(p)) {
                 write(output, AdPackets.refuse(p))
+                val target = AdPackets.target(p)
+                if (target != DNS && target !in BYPASS_DNS) VkStats.onBlocked(this, target)
                 return
             }
             val query = AdPackets.dnsQuery(p) ?: return
@@ -173,6 +170,7 @@ class VkAdFilterService : VpnService() {
             if (AdPackets.isBlocked(name) || learner.isBlocked(name)) {
                 Log.i(TAG, "Закрыт $name")
                 write(output, AdPackets.udpReply(p, AdPackets.missing(query)))
+                if (!AdPackets.isDnsBypass(name)) VkStats.onBlocked(this, name)
                 return
             }
             learner.onAsked(name, SystemClock.elapsedRealtime())
@@ -197,23 +195,12 @@ class VkAdFilterService : VpnService() {
         }
     }
 
-    private fun adAddresses(): Set<String> {
-        val network = realNetwork() ?: return emptySet()
-        return AdPackets.AD_SERVERS.flatMap { host ->
-            try {
-                network.getAllByName(host).filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress }
-            } catch (e: Exception) {
-                emptyList()
-            }
-        }.filterNot { it.startsWith("0.") || it.startsWith("127.") }.toSet()
-    }
-
     /** Обычный запрос — обычному DNS той сети, через которую работает телефон. */
     private fun forward(query: ByteArray): ByteArray? {
         val askedAt = SystemClock.elapsedRealtime()
-        val network = realNetwork() ?: return null.also { dnsFailed = true }
+        val network = AdServers.realNetwork(this) ?: return null.also { dnsFailed = true }
         val servers = getSystemService(ConnectivityManager::class.java).getLinkProperties(network)?.dnsServers.orEmpty()
-        val answer = servers.take(2).firstNotNullOfOrNull { ask(network, it, query) }
+        val answer = ask(network, servers.take(2), query)
         if (answer != null) {
             dnsAnsweredAt = SystemClock.elapsedRealtime()
             dnsFailed = false
@@ -224,26 +211,11 @@ class VkAdFilterService : VpnService() {
         return answer
     }
 
-    /**
-     * Сеть, через которую телефон работает сейчас. Само приложение в туннель не входит, поэтому активная для него —
-     * настоящая. Перебирать все нельзя: у мобильной связи есть вторая, служебная, и её DNS обычные имена не знает.
-     */
-    private fun realNetwork(): Network? {
-        val cm = getSystemService(ConnectivityManager::class.java)
-        val active = cm.activeNetwork ?: return null
-        val real = cm.getNetworkCapabilities(active)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-        return active.takeIf { real == true }
-    }
-
-    private fun ask(network: Network, server: InetAddress, query: ByteArray): ByteArray? = try {
+    private fun ask(network: Network, servers: List<InetAddress>, query: ByteArray): ByteArray? = try {
         DatagramSocket().use { s ->
             protect(s)
             network.bindSocket(s)
-            s.soTimeout = 3_000
-            s.send(DatagramPacket(query, query.size, server, 53))
-            val r = DatagramPacket(ByteArray(4_096), 4_096)
-            s.receive(r)
-            r.data.copyOf(r.length)
+            DnsAsk.ask(s, servers, query)
         }
     } catch (e: Exception) {
         null
@@ -289,7 +261,7 @@ class VkAdFilterService : VpnService() {
         @Volatile var revokedAt = -REVOKE_PAUSE_MS
             private set
 
-        /** Android не разрешил приложению VPN — карточка на главном экране попросит ещё раз. */
+        /** Android не разрешил приложению VPN — вкладка «ВблоК» попросит ещё раз. */
         @Volatile var noConsent = false
 
         fun start(context: Context) = send(context, null)
