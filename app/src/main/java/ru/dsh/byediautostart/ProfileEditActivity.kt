@@ -2,7 +2,6 @@ package ru.dsh.byediautostart
 
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
@@ -24,9 +23,7 @@ class ProfileEditActivity : BaseScreenActivity() {
         profile = profileId?.let { ProfileStore.get(this, prefs, it) }
         if (profile == null) {
             finish()
-            return
         }
-        refresh()
     }
 
     /** Списки приложений меняет соседний экран, поэтому при возврате читаем профиль заново. */
@@ -63,10 +60,10 @@ class ProfileEditActivity : BaseScreenActivity() {
         val lists = addCard("Списки приложений")
         addRow(
             lists,
-        button("ByeByeDPI: ${TargetPackages.installedCount(this, p.targets)}") { openPicker(p.id, false) },
-        button("VPN: ${TargetPackages.installedCount(this, p.vpnTargets)}") { openPicker(p.id, true) },
+            button("ByeByeDPI: ${TargetPackages.installedCount(this, p.targets)}") { openPicker(p.id, false) },
+            button("VPN: ${TargetPackages.installedCount(this, p.vpnTargets)}") { openPicker(p.id, true) },
         )
-        hint("ByeByeDPI — приложения, для которых запускается ByeByeDPI. VPN — приложения, для которых запускается выбранный VPN (Призрак, INCY, Happ). В режиме «Авто» используются оба списка.", lists)
+        hint("ByeByeDPI — приложения, для которых запускается ByeByeDPI. VPN — приложения, для которых запускается выбранный «Свой VPN». В режиме «Авто» используются оба списка.", lists)
 
         val vpnCard = addCard("Режим VPN")
         val group = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
@@ -76,7 +73,6 @@ class ProfileEditActivity : BaseScreenActivity() {
         VpnAppRegistry.installed(this).forEach { app ->
             options += Triple(Prefs.VPN_MODE_CUSTOM, app.packageName, "Только ${app.label}")
         }
-        var selecting = true
         options.forEach { (mode, pkg, label) ->
             val rb = RadioButton(this).apply {
                 id = View.generateViewId()
@@ -95,7 +91,6 @@ class ProfileEditActivity : BaseScreenActivity() {
             group.addView(rb)
         }
         vpnCard.addView(group)
-        selecting = false
 
         val delayCard = addCard("Общая задержка после выхода")
         delayChoices(delayCard, p.shutdownDelayMs) { ms ->

@@ -18,7 +18,7 @@ object ToolsActions {
 
     fun openByeDpi(activity: Activity) {
         val prefs = Prefs(activity)
-        val pkg = prefs.byeDpiPackage ?: ByeDpiClient.findPackage(activity)
+        val pkg = ByeDpiClient.findPackage(activity)
         if (pkg == null) {
             ByeDpiInstaller.offer(activity)
             return

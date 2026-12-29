@@ -2,7 +2,6 @@ package ru.dsh.byediautostart
 
 import android.content.Context
 import androidx.annotation.StyleRes
-import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 
@@ -18,12 +17,6 @@ object ThemeManager {
         val dark = prefs.themeStyle == "neon" || prefs.darkTheme
         val mode = if (dark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
         AppCompatDelegate.setDefaultNightMode(mode)
-    }
-
-    fun toggle(activity: AppCompatActivity, prefs: Prefs) {
-        prefs.darkTheme = !prefs.darkTheme
-        apply(prefs)
-        activity.recreate()
     }
 
     @StyleRes

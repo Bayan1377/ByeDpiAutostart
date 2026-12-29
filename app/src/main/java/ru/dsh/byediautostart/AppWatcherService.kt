@@ -106,6 +106,13 @@ class AppWatcherService : AccessibilityService() {
         AutomationController.releaseAdopted()
     }
 
+    /** Автоматизацию включили: открытое приложение оцениваем заново, даже если оно не менялось. */
+    fun recheck() {
+        cancelPendingForeground()
+        foregroundPackage = null
+        lookAround()
+    }
+
     fun startFallbackIfNeeded() {
         if (AutomationState.watchdogRunning || !AutomationController.needsTick()) return
         handler.removeCallbacks(fallbackTicker)

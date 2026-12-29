@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
@@ -105,6 +106,9 @@ class ProfilesActivity : BaseScreenActivity() {
     private fun activate(id: String) {
         saveCurrent()
         if (ProfileStore.activate(this, prefs, id)) {
+            ScheduleManager.holdManual(this, prefs)?.let {
+                Toast.makeText(this, "Дальше по расписанию: ${ScheduleManager.label(it)}", Toast.LENGTH_LONG).show()
+            }
             AutomationController.reloadMode()
             TileHelper.requestUpdate(this)
             AutomationWidgetProvider.updateAll(this)
@@ -133,8 +137,12 @@ class ProfilesActivity : BaseScreenActivity() {
             .setMessage("Его списки и настройки будут удалены. Правила расписания, ссылающиеся на этот профиль, будут применять «Основной».")
             .setPositiveButton("Удалить") { _, _ ->
                 saveCurrent()
-                if (ProfileStore.delete(this, prefs, profile.id)) {
-                    AutomationController.reloadMode()
+                val wasActive = prefs.activeProfileId == profile.id
+                if (ProfileStore.delete(this, prefs, profile.id) && wasActive) {
+                    // Выбранного вручную профиля больше нет: дальше решает расписание.
+                    prefs.manualProfileUntil = 0L
+                    ScheduleManager.applyDue(this)
+                    if (prefs.activeProfileId == ProfileStore.DEFAULT_ID) AutomationController.reloadMode()
                     AutomationWidgetProvider.updateAll(this)
                 }
                 refresh()

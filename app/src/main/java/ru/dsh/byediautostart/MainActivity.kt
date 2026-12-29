@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
@@ -56,6 +57,10 @@ class MainActivity : BaseScreenActivity() {
     private lateinit var btnUpdate: MaterialButton
 
     private var shownEnabled: Boolean? = null
+    private var shownUpdate: UpdateChecker.UiState? = null
+    private var countedTargets: Set<String>? = null
+    private var targetCount = 0
+    private var memoryAt = 0L
     private var permissionsExpanded = false
     private var dndWarned = false
 
@@ -75,7 +80,6 @@ class MainActivity : BaseScreenActivity() {
         vpnMonitor = VpnMonitor(this)
         UpdateChecker.init(this)
         requestNotificationPermissionIfNeeded()
-        UpdateChecker.maybeCheck(this)
     }
 
     override fun onResume() {
@@ -83,6 +87,7 @@ class MainActivity : BaseScreenActivity() {
         UpdateChecker.refreshAfterInstall(this)
         super.onResume()
         AppUpdateChecker.checkIfDue(this)
+        UpdateChecker.maybeCheck(this)
         HealthMonitor.onPermissions(this, AppWatcherService.isOperational(this), prefs.enabled)
         ByeDpiInstaller.maybeOffer(this)
         warnIfDoNotDisturb()
@@ -102,6 +107,9 @@ class MainActivity : BaseScreenActivity() {
     override fun refresh() {
         contentView.removeAllViews()
         shownEnabled = null
+        shownUpdate = null
+        countedTargets = null
+        memoryAt = 0L
         val (left, right) = columns()
         addRing(left)
         if (!ThemeManager.isNeon(this)) addAutomation(left)
@@ -323,7 +331,7 @@ class MainActivity : BaseScreenActivity() {
         val selected = modes.indexOf(prefs.vpnMode).let { if (it == 2 && custom == null) 0 else it.coerceAtLeast(0) }
         choices(card, labels, selected) { index ->
             if (index == 2 && custom == null) {
-                openSection(R.id.nav_settings)
+                openSection(R.id.nav_settings, SettingsActivity.EXTRA_PICK_VPN)
                 return@choices
             }
             prefs.vpnMode = modes[index]
@@ -476,6 +484,9 @@ class MainActivity : BaseScreenActivity() {
     }
 
     private fun updateMemory() {
+        val now = SystemClock.elapsedRealtime()
+        if (memoryAt != 0L && now - memoryAt < MEMORY_MS) return
+        memoryAt = now
         val used = RebootReminder.usedGb()
         val next = RebootReminder.date(prefs.rebootDue)
         tvMemory?.setTextIfChanged(RebootReminder.usedTitle(used))
@@ -513,15 +524,19 @@ class MainActivity : BaseScreenActivity() {
                 }
             }
         }
+        val targets = prefs.targetsForMode()
+        if (targets != countedTargets) {
+            countedTargets = targets.toSet()
+            targetCount = TargetPackages.installedCount(this, targets)
+        }
         val serviceText = when {
             !enabled -> "Выключена"
-            AutomationState.watchdogRunning ->
-                "Служба работает · ${TargetPackages.installedCount(this, prefs.targetsForMode())} прил."
-            else -> "Служба спит · ${TargetPackages.installedCount(this, prefs.targetsForMode())} прил."
+            AutomationState.watchdogRunning -> "Служба работает · $targetCount прил."
+            else -> "Служба спит · $targetCount прил."
         }
         if (tvVpn != null) {
-            tvVpn?.text = if (enabled) "Автоматизация включена" else "Автоматизация выключена"
-            tvTarget?.text = if (enabled) serviceText.replace(" · ", "\n") else "Нажмите, чтобы включить"
+            tvVpn?.setTextIfChanged(if (enabled) "Автоматизация включена" else "Автоматизация выключена")
+            tvTarget?.setTextIfChanged(if (enabled) serviceText.replace(" · ", "\n") else "Нажмите, чтобы включить")
             tvTarget?.setTextColor(if (enabled) accent else color(R.color.text_secondary))
             ringIcon?.imageTintList = if (enabled) null else ColorStateList.valueOf(color(R.color.text_secondary))
             ringHolder?.contentDescription = if (enabled) {
@@ -530,11 +545,15 @@ class MainActivity : BaseScreenActivity() {
                 "Автоматизация выключена. Нажмите, чтобы включить"
             }
         }
-        tvService?.text = serviceText
+        tvService?.setTextIfChanged(serviceText)
         tvVkState?.isVisible = prefs.vkNoAds
-        tvVkState?.setText(VkAdFilter.status(this, up))
+        tvVkState?.setTextIfChanged(getString(VkAdFilter.status(this, up)))
         updateMemory()
-        renderUpdate(UpdateChecker.state)
+        val update = UpdateChecker.state
+        if (update != shownUpdate) {
+            shownUpdate = update
+            renderUpdate(update)
+        }
     }
 
     private fun addUpdateCard(parent: LinearLayout) {
@@ -634,17 +653,7 @@ class MainActivity : BaseScreenActivity() {
         }
     }
 
-    private fun openByeDpi() {
-        val pkg = prefs.byeDpiPackage ?: ByeDpiClient.findPackage(this)
-        if (pkg == null) {
-            ByeDpiInstaller.offer(this)
-            return
-        }
-        prefs.byeDpiPackage = pkg
-        if (ByeDpiClient.openApp(this, pkg)) {
-            Toast.makeText(this, R.string.toast_byedpi_opened, Toast.LENGTH_LONG).show()
-        }
-    }
+    private fun openByeDpi() = ToolsActions.openByeDpi(this)
 
     private fun showAccessibilityDialog() {
         prefs.lastAccessibilityPromptVersion = appVersionName()
@@ -702,5 +711,7 @@ class MainActivity : BaseScreenActivity() {
 
     private companion object {
         const val REQUEST_NOTIFICATIONS = 100
+        /** Как часто перечитывать занятую память. */
+        const val MEMORY_MS = 10_000L
     }
 }

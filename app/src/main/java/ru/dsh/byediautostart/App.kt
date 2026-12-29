@@ -12,7 +12,6 @@ class App : Application() {
         Notifications.ensureChannels(this)
         AutomationController.attach(this)
         ScheduleManager.applyDue(this)
-        ScheduleManager.scheduleNextAlarm(this)
         RebootReminder.check(this)
         UpdateChecker.init(this)
     }

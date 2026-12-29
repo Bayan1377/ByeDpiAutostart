@@ -69,7 +69,6 @@ object BackupManager {
         values.forEach { (key, value) ->
             when (value) {
                 is Boolean -> edit.putBoolean(key, value)
-                is Int -> edit.putInt(key, value)
                 is Long -> edit.putLong(key, value)
                 is String -> edit.putString(key, value)
                 is Set<*> -> edit.putStringSet(key, value.map { it.toString() }.toSet())
@@ -97,7 +96,7 @@ object BackupManager {
     private val LONGS = setOf("shutdown_delay_ms", "reboot_limit_gb")
     private val SETS = setOf("targets", "vpn_targets")
     private val STRINGS = setOf(
-        "theme_style", "vpn_mode", "custom_vpn_package", "per_app_delays", "active_profile_id", "palette",
+        "theme_style", "vpn_mode", "custom_vpn_package", "per_app_delays", "active_profile_id",
         "profiles_json", "schedule_rules_json", HistoryStore.KEY,
     )
 
@@ -109,7 +108,6 @@ object BackupManager {
         val result: Any? = when (key) {
             in BOOLEANS -> value as? Boolean
             in LONGS -> (value as? Number)?.toLong()
-            Prefs.KEY_CARD_TRANSPARENCY -> (value as? Number)?.toInt()
             in SETS -> (value as? List<*>)?.takeIf { list -> list.all { it is String } }?.map { it as String }?.toSet()
             in STRINGS -> value as? String
             else -> return if (key.startsWith("widget_cfg_")) value as? String else null

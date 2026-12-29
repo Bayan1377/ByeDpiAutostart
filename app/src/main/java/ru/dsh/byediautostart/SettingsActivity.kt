@@ -3,8 +3,6 @@ package ru.dsh.byediautostart
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Rect
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.net.Uri
 import android.provider.Settings
 import android.view.View
@@ -15,7 +13,6 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
-import com.google.android.material.slider.Slider
 
 /** Раздел настроек: свой VPN, экран, оформление, резервная копия, обновление и «О приложении». */
 class SettingsActivity : BaseScreenActivity() {
@@ -173,6 +170,7 @@ class SettingsActivity : BaseScreenActivity() {
             group.addView(item)
             if (app.installed && app.packageName == prefs.customVpnPackage) selectedId = id
         }
+        hint(getString(R.string.settings_vpn_hint), body)
         if (apps.none { it.installed }) {
             hint(getString(R.string.settings_vpn_download_hint), body)
         }
@@ -195,7 +193,9 @@ class SettingsActivity : BaseScreenActivity() {
             }
             currentId = id
             prefs.customVpnPackage = pkg
-            prefs.vpnMode = if (pkg == null) Prefs.VPN_MODE_AUTO else Prefs.VPN_MODE_CUSTOM
+            // Режим выбирают на главном экране; здесь его меняем, только если пришли оттуда по кнопке «Свой».
+            if (pkg == null && prefs.vpnMode == Prefs.VPN_MODE_CUSTOM) prefs.vpnMode = Prefs.VPN_MODE_AUTO
+            if (pkg != null && intent.getBooleanExtra(EXTRA_PICK_VPN, false)) prefs.vpnMode = Prefs.VPN_MODE_CUSTOM
             AutomationController.reloadMode()
         }
         body.addView(group)
@@ -228,7 +228,7 @@ class SettingsActivity : BaseScreenActivity() {
         val themes = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
         val classic = RadioButton(this).apply {
             id = View.generateViewId()
-            text = "Классическая — текущий вид"
+            text = "Классическая — простые карточки, светлая или тёмная"
             textSize = 15f
             setTextColor(color(R.color.text_primary))
             buttonTintList = ColorStateList.valueOf(accent)
@@ -270,7 +270,6 @@ class SettingsActivity : BaseScreenActivity() {
             hint(getString(R.string.settings_ring_animation_hint), body)
             return
         }
-        hint("Классическая тема — прежний вид приложения.", body)
         val dark = MaterialSwitch(this).apply {
             text = getString(R.string.settings_dark_theme)
             isChecked = prefs.darkTheme
@@ -336,5 +335,6 @@ class SettingsActivity : BaseScreenActivity() {
 
     companion object {
         const val EXTRA_REBOOT = "reboot"
+        const val EXTRA_PICK_VPN = "pick_vpn"
     }
 }

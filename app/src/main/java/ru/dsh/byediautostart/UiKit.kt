@@ -9,6 +9,7 @@ import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -383,6 +384,7 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         ellipsize = TextUtils.TruncateAt.END
         setPadding(dp(2), dp(4), dp(2), dp(4))
         if (checked) setTypeface(typeface, Typeface.BOLD)
+        if (' ' !in text) fitWord()
         val neon = ThemeManager.isNeon(context)
         setTextColor(
             when {
@@ -408,6 +410,19 @@ abstract class BaseScreenActivity : AppCompatActivity() {
                 info.isChecked = checked
             }
         })
+    }
+
+    /** Одно слово не рвём на две строки: если не влезло, чуть уменьшаем. */
+    private fun TextView.fitWord() {
+        maxLines = 1
+        addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+            val room = right - left - paddingLeft - paddingRight
+            val need = paint.measureText(text.toString())
+            if (room > 0 && need > room) {
+                val smaller = textSize * room / need * 0.98f
+                post { setTextSize(TypedValue.COMPLEX_UNIT_PX, smaller) }
+            }
+        }
     }
 
     protected fun button(label: String, onClick: () -> Unit): MaterialButton =
@@ -517,10 +532,15 @@ abstract class BaseScreenActivity : AppCompatActivity() {
         parent.addView(row)
     }
 
-    protected fun appLabel(pkg: String): String = try {
-        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
-    } catch (e: Exception) {
-        pkg
+    private val appLabels = HashMap<String, String>()
+
+    /** Названия запоминаем: в истории одно приложение встречается сотни раз. */
+    protected fun appLabel(pkg: String): String = appLabels.getOrPut(pkg) {
+        try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: Exception) {
+            pkg
+        }
     }
 
     protected fun formatDelay(ms: Long): String = when (ms) {

@@ -2,16 +2,15 @@ package ru.dsh.byediautostart
 
 import android.content.Context
 import android.content.pm.PackageManager
+import ru.dsh.byediautostart.AutomationController.Provider
 
 /** VPN-приложения, которые умеют управляться без открытия интерфейса. */
 object VpnAppRegistry {
 
-    enum class Kind { PRIZRAK, INCY, HAPP, HAPP_PLUS }
-
     data class App(
         val packageName: String,
         val label: String,
-        val kind: Kind,
+        val provider: Provider,
         val installed: Boolean = true,
         /** Репозиторий GitHub с APK; null — автор выкладывает его только на своём сайте. */
         val repo: String? = null,
@@ -25,26 +24,29 @@ object VpnAppRegistry {
     /** Все поддерживаемые VPN, включая неустановленные — их можно скачать. */
     fun supported(context: Context): List<App> {
         val result = mutableListOf<App>()
-        addApp(context, result, PrizrakClient.PACKAGE, "Призрак Box", Kind.PRIZRAK, PRIZRAK_REPO)
-        addApp(context, result, IncyClient.PACKAGE, "INCY", Kind.INCY, INCY_REPO)
+        addApp(context, result, PrizrakClient.PACKAGE, "Призрак Box", Provider.PRIZRAK, PRIZRAK_REPO)
+        addApp(context, result, IncyClient.PACKAGE, "INCY", Provider.INCY, INCY_REPO)
         HappClient.findPackage(context)?.let { pkg ->
-            result += App(pkg, label(context, pkg), Kind.HAPP, repo = HAPP_REPO)
+            result += App(pkg, label(context, pkg), Provider.HAPP, repo = HAPP_REPO)
         } ?: run {
-            result += App("su.happ.proxyutility", "Happ", Kind.HAPP, installed = false, repo = HAPP_REPO)
+            result += App("su.happ.proxyutility", "Happ", Provider.HAPP, installed = false, repo = HAPP_REPO)
         }
         if (HappPlusClient.isInstalled(context)) {
             result += App(
                 HappPlusClient.PACKAGE,
                 label(context, HappPlusClient.PACKAGE),
-                Kind.HAPP_PLUS,
+                Provider.HAPP_PLUS,
             )
         } else {
             result += App(
                 HappPlusClient.PACKAGE,
                 "Happ Plus",
-                Kind.HAPP_PLUS,
+                Provider.HAPP_PLUS,
                 installed = false,
             )
+        }
+        Provider.entries.forEach { provider ->
+            provider.extra?.let { addApp(context, result, it.packageName, provider.title, provider, it.repo) }
         }
         return result.distinctBy { it.packageName }
     }
@@ -61,14 +63,14 @@ object VpnAppRegistry {
         out: MutableList<App>,
         pkg: String,
         fallbackLabel: String,
-        kind: Kind,
+        provider: Provider,
         repo: String,
     ) {
         try {
             context.packageManager.getPackageInfo(pkg, 0)
-            out += App(pkg, label(context, pkg), kind, repo = repo)
+            out += App(pkg, label(context, pkg), provider, repo = repo)
         } catch (e: PackageManager.NameNotFoundException) {
-            out += App(pkg, fallbackLabel, kind, installed = false, repo = repo)
+            out += App(pkg, fallbackLabel, provider, installed = false, repo = repo)
         }
     }
 

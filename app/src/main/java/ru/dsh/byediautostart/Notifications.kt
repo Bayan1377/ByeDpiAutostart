@@ -233,12 +233,12 @@ object Notifications {
 
     private fun openVpnIntent(context: Context, vpn: Provider): Intent? {
         val pkg = when (vpn) {
-            Provider.NONE -> null
             Provider.BYEDPI -> ByeDpiClient.findPackage(context)
             Provider.PRIZRAK -> PrizrakClient.PACKAGE
             Provider.INCY -> IncyClient.PACKAGE
             Provider.HAPP -> HappClient.findPackage(context)
             Provider.HAPP_PLUS -> HappPlusClient.PACKAGE
+            else -> vpn.extra?.packageName
         } ?: return null
         if (vpn == Provider.BYEDPI) return Intent().setComponent(ComponentName(pkg, "$pkg.activities.MainActivity"))
         return context.packageManager.getLaunchIntentForPackage(pkg)

@@ -13,12 +13,17 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Скачивает APK (своё обновление или VPN) внутри приложения, сверяет SHA-256 и по кнопке открывает установщик. */
+/** Скачивает APK (своё обновление, ByeByeDPI или VPN) внутри приложения, проверяет его и по кнопке открывает установщик. */
 object AppUpdateDownloader {
     private const val TAG = "AppUpdateDownloader"
     private val busy = AtomicBoolean(false)
 
-    private class Source(val url: String, val sha256: String)
+    /** [isValid] — тот ли это файл; если нет, пишем [invalid]. */
+    private class Source(val url: String, val invalid: String, val isValid: (File) -> Boolean)
+
+    private fun bySha256(url: String, sha256: String) = Source(url, "контрольная сумма не совпала") {
+        Checksum.matches(sha256, Checksum.sha256Hex(it))
+    }
 
     private class Texts(val downloading: String, val readyTitle: String, val ready: String, val button: Int)
 
@@ -30,7 +35,7 @@ object AppUpdateDownloader {
             activity.getString(R.string.app_update_ready, version),
             R.string.app_update_install,
         ),
-    ) { Source(url, expectedSha256) }
+    ) { bySha256(url, expectedSha256) }
 
     /** VPN-приложение с GitHub: последний релиз под процессор этого телефона. */
     fun downloadApp(activity: Activity, label: String, repo: String) = start(
@@ -46,14 +51,29 @@ object AppUpdateDownloader {
         val name = release.apkNameFor(Build.SUPPORTED_ABIS.first())
         val digest = Checksum.normalizeExpected(release.digestFor(name))
             ?: throw IOException("В релизе нет SHA-256 для $name")
-        Source(release.apkNamed(name), digest)
+        bySha256(release.apkNamed(name), digest)
+    }
+
+    /** ByeByeDPI сверяем по подписи автора. */
+    fun downloadByeDpi(activity: Activity) = start(
+        activity,
+        Texts(
+            activity.getString(R.string.byedpi_install_downloading),
+            "ByeByeDPI",
+            activity.getString(R.string.app_download_ready),
+            R.string.app_download_install,
+        ),
+    ) {
+        Source(GitHubReleases.latest(UpdateChecker.REPO).preferredApk(), "файл не подписан автором ByeByeDPI") {
+            ByeDpiClient.isGenuineApk(activity.applicationContext, it)
+        }
     }
 
     /** Установленный APK больше не нужен, а VPN весит до 100 МБ. */
     fun deleteOld(context: Context) {
         if (DownloadWindow.isOpen) return
-        val apk = apkFile(context)
-        if (apk.lastModified() < System.currentTimeMillis() - 24 * 60 * 60 * 1000L) apk.delete()
+        val dayAgo = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        apkFile(context).parentFile?.listFiles()?.forEach { if (it.lastModified() < dayAgo) it.delete() }
     }
 
     // Внутренний кэш: туда не может подложить файл другое приложение.
@@ -78,14 +98,14 @@ object AppUpdateDownloader {
             try {
                 val from = source()
                 // Уже скачан: выдали разрешение на установку и вернулись — второй раз не качаем.
-                if (!isValid(apk, from.sha256)) {
+                if (!apk.exists() || !from.isValid(apk)) {
                     GitHubReleases.download(from.url, apk) { percent ->
                         if (cancelled.get()) throw IOException("отменено")
                         window.progress(app.getString(R.string.byedpi_install_progress, percent))
                     }
-                    if (!isValid(apk, from.sha256)) {
+                    if (!from.isValid(apk)) {
                         apk.delete()
-                        throw IOException("контрольная сумма не совпала")
+                        throw IOException(from.invalid)
                     }
                 }
                 window.ready(texts.readyTitle, texts.ready) { install(it, apk) }
@@ -97,9 +117,6 @@ object AppUpdateDownloader {
             }
         }.start()
     }
-
-    private fun isValid(apk: File, sha256: String): Boolean =
-        apk.exists() && Checksum.matches(sha256, Checksum.sha256Hex(apk))
 
     private fun install(activity: Activity, apk: File) {
         val allowed = activity.packageManager.canRequestPackageInstalls()

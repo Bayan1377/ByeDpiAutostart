@@ -30,37 +30,6 @@
         <item name="colorOnPrimary">@color/white</item>
     </style>
 
-    <style name="Theme.ByeDpiAutostart.Blue" parent="Theme.ByeDpiAutostart">
-        <item name="colorPrimary">@color/palette_blue</item>
-        <item name="colorOnPrimary">@color/palette_on_primary</item>
-    </style>
-
-    <style name="Theme.ByeDpiAutostart.Violet" parent="Theme.ByeDpiAutostart">
-        <item name="colorPrimary">@color/palette_violet</item>
-        <item name="colorOnPrimary">@color/palette_on_primary</item>
-    </style>
-
-    <style name="Theme.ByeDpiAutostart.Emerald" parent="Theme.ByeDpiAutostart">
-        <item name="colorPrimary">@color/palette_emerald</item>
-        <item name="colorOnPrimary">@color/palette_on_primary</item>
-    </style>
-
-    <style name="Theme.ByeDpiAutostart.Amber" parent="Theme.ByeDpiAutostart">
-        <item name="colorPrimary">@color/palette_amber</item>
-        <item name="colorOnPrimary">@color/palette_on_primary</item>
-    </style>
-
-    <style name="Theme.ByeDpiAutostart.Graphite" parent="Theme.ByeDpiAutostart">
-        <item name="colorPrimary">@color/palette_graphite</item>
-        <item name="colorOnPrimary">@color/palette_on_primary</item>
-    </style>
-
-    <style name="Theme.ByeDpiAutostart.Dynamic" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
-        <item name="materialCardViewStyle">@style/Widget.ByeDpi.Card</item>
-        <item name="materialButtonStyle">@style/Widget.ByeDpi.Button</item>
-        <item name="materialButtonOutlinedStyle">@style/Widget.ByeDpi.OutlinedButton</item>
-    </style>
-
     <style name="Widget.ByeDpi.Card" parent="Widget.Material3.CardView.Filled">
         <item name="cardCornerRadius">16dp</item>
         <item name="cardElevation">0dp</item>

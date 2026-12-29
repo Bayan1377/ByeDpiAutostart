@@ -71,4 +71,16 @@ class ScheduleTest {
     fun `испорченный черновик не открывает окно`() {
         listOf("", "1|2|3", "x|480|1080|id|work").forEach { assertEquals(null, ScheduleRule.fromDraft(it)) }
     }
+
+    @Test
+    fun `ручной выбор действует до следующего переключения`() {
+        val rules = listOf(ScheduleRule("w", 0x7f, 8 * 60, 18 * 60, "work"))
+        val until = ScheduleManager.nextBoundary(rules, time(1, 9))!!
+        assertEquals(time(1, 18), until)
+        assertTrue(ScheduleManager.holdsManual(until, rules, time(1, 17, 59)))
+        assertFalse(ScheduleManager.holdsManual(until, rules, time(1, 18)))
+        assertFalse(ScheduleManager.holdsManual(until, rules, time(1, 7))) // часы перевели назад
+        assertFalse(ScheduleManager.holdsManual(0L, rules, time(1, 9)))
+        assertFalse(ScheduleManager.holdsManual(until, emptyList(), time(1, 9)))
+    }
 }

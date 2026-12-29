@@ -8,7 +8,10 @@ import android.content.Intent
 import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 
 data class ScheduleRule(
@@ -116,12 +119,38 @@ object ScheduleManager {
             scheduleNextAlarm(app)
             return
         }
-        if (prefs.activeProfileId != p.id) {
+        if (prefs.activeProfileId != p.id && !isManual(app, prefs, rules)) {
+            // Правки, сделанные на открытом сейчас экране, остаются в прежнем профиле.
+            ProfileStore.syncCurrent(app, prefs)
             ProfileStore.applyProfile(prefs, p)
             AutomationController.reloadMode(bySchedule = true)
             AutomationWidgetProvider.updateAll(app)
         }
         scheduleNextAlarm(app)
+    }
+
+    /** Действует ли ещё профиль, выбранный вручную. */
+    fun isManual(context: Context, prefs: Prefs, rules: List<ScheduleRule> = load(context)): Boolean =
+        prefs.scheduleEnabled && holdsManual(prefs.manualProfileUntil, rules, System.currentTimeMillis())
+
+    /** Ручной выбор действует, пока ближайшее переключение — то же, что при выборе. Перевод часов его не продлит. */
+    internal fun holdsManual(until: Long, rules: List<ScheduleRule>, now: Long): Boolean =
+        until != 0L && nextBoundary(rules, now) == until
+
+    /** Профиль выбрали вручную; возвращает, когда расписание снова переключит его, или null. */
+    fun holdManual(context: Context, prefs: Prefs): Long? {
+        val next = if (prefs.scheduleEnabled) nextBoundary(load(context), System.currentTimeMillis()) else null
+        prefs.manualProfileUntil = next ?: 0L
+        return next
+    }
+
+    fun label(millis: Long): String {
+        val target = Calendar.getInstance().apply { timeInMillis = millis }
+        val now = Calendar.getInstance()
+        val sameDay = target.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
+            target.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)
+        val time = SimpleDateFormat(if (sameDay) "HH:mm" else "dd.MM HH:mm", Locale.getDefault()).format(Date(millis))
+        return if (sameDay) "сегодня $time" else time
     }
 
     fun reschedule(context: Context) {
@@ -206,7 +235,6 @@ class ScheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         if (context == null) return
         ScheduleManager.applyDue(context)
-        ScheduleManager.scheduleNextAlarm(context)
     }
 }
 

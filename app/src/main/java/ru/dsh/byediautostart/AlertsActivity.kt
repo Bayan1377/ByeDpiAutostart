@@ -41,10 +41,6 @@ class AlertsActivity : AppCompatActivity() {
 
         binding.rvAlerts.layoutManager = LinearLayoutManager(this)
         binding.rvAlerts.adapter = adapter
-
-        AlertLog.markAllRead(this)
-        Notifications.clearProblems(this)
-        render()
     }
 
     override fun onResume() {

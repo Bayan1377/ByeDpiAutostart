@@ -11,7 +11,6 @@ class BackupTest {
     fun `настройки читаются в своём типе`() {
         assertEquals(true, BackupManager.convert("enabled", true))
         assertEquals(15_000L, BackupManager.convert("shutdown_delay_ms", 15_000))
-        assertEquals(28, BackupManager.convert("card_transparency", 28L))
         assertEquals(6L, BackupManager.convert("reboot_limit_gb", 6))
         assertNull(BackupManager.convert("reboot_due", 5L))
         assertEquals(setOf("a", "b"), BackupManager.convert("targets", listOf("a", "b")))
@@ -27,6 +26,8 @@ class BackupTest {
     @Test
     fun `служебные и незнакомые настройки не переносятся`() {
         assertNull(BackupManager.convert("downloaded_path", "/data/x.apk"))
+        assertNull(BackupManager.convert("card_transparency", 28)) // настройка старых версий
+        assertNull(BackupManager.convert("manual_profile_until", 5L))
         assertNull(BackupManager.convert("own_vpn", "BYEDPI|1|x"))
         assertNull(BackupManager.convert("github_apk_url", "https://github.com.example.org/x.apk"))
     }

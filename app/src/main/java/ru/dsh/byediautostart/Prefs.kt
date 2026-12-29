@@ -123,6 +123,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_SCHEDULE_ENABLED, false)
         set(value) = sp.edit().putBoolean(KEY_SCHEDULE_ENABLED, value).apply()
 
+    /** Профиль выбран вручную: до этого переключения (мс) расписание его не меняет; 0 — не выбран. */
+    var manualProfileUntil: Long
+        get() = sp.getLong(KEY_MANUAL_UNTIL, 0L)
+        set(value) = sp.edit().putLong(KEY_MANUAL_UNTIL, value).apply()
+
     var activeProfileId: String
         get() = sp.getString(KEY_ACTIVE_PROFILE_ID, "main") ?: "main"
         set(value) = sp.edit().putString(KEY_ACTIVE_PROFILE_ID, value).apply()
@@ -135,16 +140,6 @@ class Prefs(context: Context) {
     var wallpaperBackground: Boolean
         get() = sp.getBoolean(KEY_WALLPAPER, true)
         set(value) = sp.edit().putBoolean(KEY_WALLPAPER, value).apply()
-
-    /** Прозрачность карточек в процентах: 0 — непрозрачные, 90 — почти прозрачные. */
-    var cardTransparency: Int
-        get() = sp.getInt(KEY_CARD_TRANSPARENCY, 28).coerceIn(0, 75)
-        set(value) = sp.edit().putInt(KEY_CARD_TRANSPARENCY, value.coerceIn(0, 75)).apply()
-
-    /** Палитра акцента: teal / violet / emerald / amber / graphite. */
-    var palette: String
-        get() = sp.getString(KEY_PALETTE, "teal") ?: "teal"
-        set(value) = sp.edit().putString(KEY_PALETTE, value).apply()
 
     /**
      * Прямая ссылка на APK в релизе GitHub для QR. Изменить её в интерфейсе больше нельзя,
@@ -169,10 +164,6 @@ class Prefs(context: Context) {
     var lastByeDpiPrompt: Long
         get() = sp.getLong(KEY_LAST_BYE_DPI_PROMPT, 0L)
         set(value) = sp.edit().putLong(KEY_LAST_BYE_DPI_PROMPT, value).apply()
-
-    var latestVersion: String?
-        get() = sp.getString(KEY_LATEST_VERSION, null)
-        set(value) = sp.edit().putString(KEY_LATEST_VERSION, value).apply()
 
     var downloadedVersion: String?
         get() = sp.getString(KEY_DOWNLOADED_VERSION, null)
@@ -237,9 +228,9 @@ class Prefs(context: Context) {
         private const val KEY_TARGETS = "targets"
         private const val KEY_VPN_TARGETS = "vpn_targets"
         private const val KEY_BYE_DPI_PACKAGE = "byedpi_package"
-    private const val KEY_DARK_THEME = "dark_theme"
-    private const val KEY_THEME_STYLE = "theme_style"
-    private const val KEY_RING_ANIMATION = "ring_animation"
+        private const val KEY_DARK_THEME = "dark_theme"
+        private const val KEY_THEME_STYLE = "theme_style"
+        private const val KEY_RING_ANIMATION = "ring_animation"
         private const val KEY_QUIET_VIDEO = "quiet_video"
         private const val KEY_VK_NO_ADS = "vk_no_ads"
         private const val KEY_REBOOT_LIMIT = "reboot_limit_gb"
@@ -248,7 +239,6 @@ class Prefs(context: Context) {
         private const val KEY_REBOOT_REACHED = "reboot_reached"
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
         private const val KEY_LAST_BYE_DPI_PROMPT = "last_byedpi_prompt"
-        private const val KEY_LATEST_VERSION = "latest_version"
         private const val KEY_DOWNLOADED_VERSION = "downloaded_version"
         private const val KEY_DOWNLOADED_PATH = "downloaded_path"
         private const val KEY_DEFAULTS_INITIALIZED = "defaults_initialized"
@@ -259,12 +249,10 @@ class Prefs(context: Context) {
         private const val KEY_SCREEN_OFF_KEEP = "screen_off_keep_vpn"
         private const val KEY_PER_APP_DELAYS = "per_app_delays"
         private const val KEY_SCHEDULE_ENABLED = "schedule_enabled"
+        private const val KEY_MANUAL_UNTIL = "manual_profile_until"
         private const val KEY_ACTIVE_PROFILE_ID = "active_profile_id"
         private const val KEY_A11Y_PROMPT_VERSION = "a11y_prompt_version"
         private const val KEY_WALLPAPER = "wallpaper_background"
-        /** Единственная настройка типа Int; остальные числа — Long (см. BackupManager). */
-        const val KEY_CARD_TRANSPARENCY = "card_transparency"
-        private const val KEY_PALETTE = "palette"
         const val DEFAULT_GITHUB_APK_URL =
             "https://github.com/Bayan1377/ByeDpiAutostart/releases/latest/download/ByeDpiAutostart.apk"
         private const val KEY_GITHUB_APK_URL = "github_apk_url"

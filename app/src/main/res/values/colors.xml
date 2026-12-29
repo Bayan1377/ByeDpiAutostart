@@ -11,11 +11,6 @@
 
     <color name="accent">#0B757C</color>
     <color name="palette_teal">#0B757C</color>
-    <color name="palette_blue">#1F5BE0</color>
-    <color name="palette_violet">#6A3FE0</color>
-    <color name="palette_emerald">#16744A</color>
-    <color name="palette_amber">#935300</color>
-    <color name="palette_graphite">#46536A</color>
     <color name="palette_on_primary">#FFFFFF</color>
     <color name="bar_bg">#FFFFFF</color>
     <color name="dialog_bg">#FFFFFF</color>

@@ -28,16 +28,6 @@ object PrizrakClient {
 
     fun stop(context: Context): Boolean = send(context, "STOP")
 
-    fun openApp(context: Context): Boolean {
-        val intent = context.packageManager.getLaunchIntentForPackage(PACKAGE) ?: return false
-        return try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        } catch (e: Exception) {
-            false
-        }
-    }
-
     private fun send(context: Context, action: String): Boolean {
         val intent = Intent("$PACKAGE.action.$action")
             .setComponent(resolveComponent(context, action))

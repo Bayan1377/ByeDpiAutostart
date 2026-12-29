@@ -16,16 +16,19 @@ class AppListAdapter(
     private var all: List<InstalledApp> = emptyList()
     private var visible: List<InstalledApp> = emptyList()
 
+    private var query = ""
+
     fun submit(items: List<InstalledApp>) {
         all = items
-        applyFilter("")
+        applyFilter()
     }
 
-    fun filter(query: String) {
-        applyFilter(query)
+    fun filter(text: String) {
+        query = text
+        applyFilter()
     }
 
-    private fun applyFilter(query: String) {
+    private fun applyFilter() {
         val q = query.trim()
         val next = if (q.isEmpty()) {
             all

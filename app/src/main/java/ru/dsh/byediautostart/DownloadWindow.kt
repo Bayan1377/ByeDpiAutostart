@@ -12,14 +12,13 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
  * Окно загрузки, которое переживает пересоздание экрана: складывание телефона, смену оформления.
  * Загрузка меняет состояние окна, а показывает его тот экран, который сейчас открыт.
  *
- * [button] — подпись кнопки, доступной после загрузки; null — кнопки нет.
- * [onCancel] — что сделать по «Отмене»; null — окно закрыть нельзя.
+ * [button] — подпись кнопки, доступной после загрузки, [onCancel] — что сделать по «Отмене».
  */
 class DownloadWindow(
     private var title: String,
     private var message: String,
-    private val button: String? = null,
-    private val onCancel: (() -> Unit)? = null,
+    private val button: String,
+    private val onCancel: () -> Unit,
 ) {
     private var onButton: ((Activity) -> Unit)? = null
     private var onHost: ((Activity) -> Unit)? = null
@@ -47,7 +46,7 @@ class DownloadWindow(
     }
 
     /** Закрывает окно и выполняет [action] на открытом экране; если экран как раз пересоздаётся — на новом. */
-    fun finish(action: (Activity) -> Unit) = onUi {
+    private fun finish(action: (Activity) -> Unit) = onUi {
         hide()
         onHost = action
         runOnHost()
@@ -68,13 +67,9 @@ class DownloadWindow(
             return
         }
         val builder = MaterialAlertDialogBuilder(activity).setTitle(title).setMessage(message)
-        if (button != null) builder.setPositiveButton(button, null)
-        if (onCancel != null) {
-            builder.setNegativeButton(android.R.string.cancel) { _, _ -> cancel() }
-            builder.setOnCancelListener { cancel() }
-        } else {
-            builder.setCancelable(false)
-        }
+            .setPositiveButton(button, null)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> cancel() }
+            .setOnCancelListener { cancel() }
         dialog = builder.create().apply {
             setCanceledOnTouchOutside(false)
             show()
@@ -100,7 +95,7 @@ class DownloadWindow(
         open -= this
         host = null
         dialog = null
-        onCancel?.invoke()
+        onCancel()
     }
 
     /** Убирает окно с экрана; загрузку это не отменяет. */

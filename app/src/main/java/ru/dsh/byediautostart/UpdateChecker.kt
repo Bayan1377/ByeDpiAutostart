@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
@@ -22,7 +23,8 @@ object UpdateChecker {
 
     private const val TAG = "UpdateChecker"
     private const val DAY_MS = 24 * 60 * 60 * 1000L
-    private const val REPO = "romanvht/ByeByeDPI"
+    private const val RETRY_MS = 10 * 60_000L
+    const val REPO = "romanvht/ByeByeDPI"
     private const val APK_MIME = "application/vnd.android.package-archive"
 
     enum class Status { IDLE, CHECKING, DOWNLOADING, READY, NEED_PERMISSION, ERROR }
@@ -40,6 +42,8 @@ object UpdateChecker {
 
     private val executor = Executors.newSingleThreadExecutor()
     private val busy = AtomicBoolean(false)
+    /** Сеть подвела: на каждом возврате на экран не повторяем. */
+    @Volatile private var retryAt = 0L
     private var app: Context? = null
     private var prefs: Prefs? = null
 
@@ -55,14 +59,9 @@ object UpdateChecker {
         val p = prefs ?: return
         if (!p.enabled) return
         if (state.status != Status.IDLE) return
-        if (System.currentTimeMillis() - p.lastUpdateCheck < DAY_MS) return
+        if (System.currentTimeMillis() - p.lastUpdateCheck < DAY_MS || SystemClock.elapsedRealtime() < retryAt) return
         if (ByeDpiClient.findPackage(app!!) == null) return
         check(manual = false)
-    }
-
-    fun checkNow(context: Context) {
-        init(context)
-        check(manual = true)
     }
 
     fun retry(context: Context) {
@@ -77,7 +76,7 @@ object UpdateChecker {
         val version = p.downloadedVersion ?: return
         val pkg = ByeDpiClient.findPackage(context) ?: return
         if (!VersionComparator.isNewer(version, installedVersion(context, pkg))) {
-            p.downloadedPath?.let { File(it).delete() }
+            deleteOld(null)
             p.downloadedVersion = null
             p.downloadedPath = null
             if (state.status == Status.READY || state.status == Status.NEED_PERMISSION) {
@@ -133,7 +132,6 @@ object UpdateChecker {
                 }
                 val release = fetchLatest()
                 p.lastUpdateCheck = System.currentTimeMillis()
-                p.latestVersion = release.version
 
                 val installed = installedVersion(appContext, pkg)
                 if (!VersionComparator.isNewer(release.version, installed)) {
@@ -149,6 +147,7 @@ object UpdateChecker {
                 download(release, file, pkg)
             } catch (e: Exception) {
                 Log.w(TAG, "check failed", e)
+                retryAt = SystemClock.elapsedRealtime() + RETRY_MS
                 state = if (manual) {
                     UiState(Status.ERROR, message = e.message ?: "Нет связи с GitHub")
                 } else {
@@ -168,6 +167,7 @@ object UpdateChecker {
     }
 
     private fun download(release: Release, target: File, pkg: String) {
+        deleteOld(target)
         state = UiState(Status.DOWNLOADING, version = release.version, progress = 0)
         GitHubReleases.download(release.url, target) { percent ->
             state = UiState(Status.DOWNLOADING, release.version, percent)
@@ -196,15 +196,22 @@ object UpdateChecker {
         if (stillNeeded && File(path).exists()) {
             state = UiState(Status.READY, version)
         } else {
+            deleteOld(null)
             p.downloadedPath = null
             p.downloadedVersion = null
         }
     }
 
+    /** Скачанные APK прошлых версий больше не нужны. */
+    private fun deleteOld(keep: File?) {
+        updatesDir().listFiles()?.forEach { if (it != keep) it.delete() }
+    }
+
+    private fun updatesDir() = File(app!!.getExternalFilesDir(null), "updates")
+
     private fun fileFor(version: String): File {
         val safe = version.filter { it.isLetterOrDigit() || it == '.' || it == '-' }
-        val dir = File(app!!.getExternalFilesDir(null), "updates")
-        return File(dir, "byedpi-$safe.apk")
+        return File(updatesDir(), "byedpi-$safe.apk")
     }
 
     private fun installedVersion(context: Context, pkg: String): String = try {

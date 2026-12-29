@@ -11,6 +11,13 @@ object GitHubReleases {
 
     private const val USER_AGENT = "ByeDpiAutostart"
 
+    /** Как ещё авторы называют процессор в имени файла. */
+    private val ABI_ALIASES = mapOf(
+        "arm64-v8a" to listOf("arm64"),
+        "armeabi-v7a" to listOf("armv7", "arm7"),
+        "x86_64" to listOf("amd64"),
+    )
+
     /** [apks] — имя файла → ссылка на скачивание, в порядке релиза. */
     class Release(
         val version: String,
@@ -31,9 +38,14 @@ object GitHubReleases {
                 ?: throw IOException("В релизе нет APK")
 
         /** Имя APK под процессор телефона; без пометки процессора — первый в релизе. */
-        fun apkNameFor(abi: String): String =
-            (apks.firstOrNull { it.first.contains(abi, ignoreCase = true) } ?: apks.firstOrNull())?.first
+        fun apkNameFor(abi: String): String {
+            // Сборка для F-Droid — отдельное приложение с другим именем пакета.
+            val names = apks.map { it.first }.filterNot { it.contains("fdroid", ignoreCase = true) }
+            return (listOf(abi) + ABI_ALIASES[abi].orEmpty() + "universal")
+                .firstNotNullOfOrNull { key -> names.firstOrNull { it.contains(key, ignoreCase = true) } }
+                ?: names.firstOrNull()
                 ?: throw IOException("В релизе нет APK")
+        }
 
         fun digestFor(name: String): String? =
             digests.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value

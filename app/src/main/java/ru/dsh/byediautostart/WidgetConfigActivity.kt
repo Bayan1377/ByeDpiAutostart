@@ -3,12 +3,9 @@ package ru.dsh.byediautostart
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.os.Bundle
 import android.view.View
-import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
-import com.google.android.material.button.MaterialButton
 
 class WidgetConfigActivity : BaseScreenActivity() {
     override val screenTitle: String = "Настроить виджет"
