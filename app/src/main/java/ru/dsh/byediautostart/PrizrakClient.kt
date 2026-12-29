@@ -31,7 +31,7 @@ object PrizrakClient {
     private fun send(context: Context, action: String): Boolean {
         val intent = Intent("$PACKAGE.action.$action")
             .setComponent(resolveComponent(context, action))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
         return try {
             context.startActivity(intent)
             true

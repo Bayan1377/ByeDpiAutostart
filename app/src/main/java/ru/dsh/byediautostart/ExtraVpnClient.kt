@@ -25,7 +25,7 @@ enum class ExtraVpnClient(val packageName: String, val repo: String) {
         override fun send(context: Context, on: Boolean) = context.startActivity(
             Intent("com.hiddify.app.${if (on) "CONNECT" else "DISCONNECT"}")
                 .setComponent(ComponentName(packageName, "com.hiddify.hiddify.ShortcutActivity"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
         )
     },
 
@@ -49,7 +49,7 @@ enum class ExtraVpnClient(val packageName: String, val repo: String) {
         override fun send(context: Context, on: Boolean) = context.startActivity(
             Intent("$packageName.action.${if (on) "START" else "STOP"}")
                 .setComponent(ComponentName(packageName, "com.follow.clash.QuickActionActivity"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
         )
     };
 

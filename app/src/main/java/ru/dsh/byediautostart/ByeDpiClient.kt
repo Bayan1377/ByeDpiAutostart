@@ -120,10 +120,11 @@ object ByeDpiClient {
         }
     }
 
+    /** Без NO_USER_ACTION играющее видео решит, что из него выходят, и свернётся в маленькое окно. */
     private fun send(context: Context, pkg: String, start: Boolean): Boolean {
         val intent = Intent()
             .setComponent(ComponentName(pkg, pkg + TOGGLE_SUFFIX))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
             .putExtra(if (start) "only_start" else "only_stop", true)
         return try {
             context.startActivity(intent)

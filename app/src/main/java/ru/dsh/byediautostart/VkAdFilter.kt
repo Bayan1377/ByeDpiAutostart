@@ -20,6 +20,10 @@ object VkAdFilter {
     private val main = Handler(Looper.getMainLooper())
     private val check = Runnable { check() }
     private var seenAt = 0L
+    private var pending = false
+
+    /** До этого времени VK Видео ещё может показаться: окна только что менялись. */
+    private var lookUntil = 0L
 
     /** Приложение, открытое после VK Видео: как только оно видно, а VK Видео нет, VPN больше не нужен. */
     private var next: String? = null
@@ -34,12 +38,14 @@ object VkAdFilter {
         } else if (opened != null && VkAdFilterService.running) {
             // Уже видно другое приложение: освобождаем VPN сразу, его может ждать YouTube через ByeByeDPI.
             if (left(watcher.visiblePackages())) {
-                main.removeCallbacks(check)
+                cancel()
                 VkAdFilterService.stop(watcher)
                 return
             }
         }
-        if (opened == PACKAGE || VkAdFilterService.running) schedule(300L)
+        // VK Видео могли развернуть из маленького окна: события «открыто приложение» тогда нет, смотрим сами.
+        if (!VkAdFilterService.running) lookUntil = SystemClock.elapsedRealtime() + LEAVE_MS
+        if (opened == PACKAGE || VkAdFilterService.running || !pending) schedule(300L)
     }
 
     /** Что сейчас с фильтром — строка для вкладки «ВблоК». */
@@ -53,7 +59,7 @@ object VkAdFilter {
     }
 
     fun onScreenOff(context: Context) {
-        main.removeCallbacks(check)
+        cancel()
         VkAdFilterService.stop(context)
     }
 
@@ -70,13 +76,24 @@ object VkAdFilter {
 
     private fun left(apps: List<String>) = next in apps && PACKAGE !in apps
 
-    private fun schedule(delay: Long) {
+    private fun cancel() {
         main.removeCallbacks(check)
+        pending = false
+    }
+
+    private fun schedule(delay: Long) {
+        cancel()
+        pending = true
         main.postDelayed(check, delay)
     }
 
     private fun check() {
+        pending = false
         val watcher = AppWatcherService.instance
+        if (watcher != null && !(Prefs(watcher).vkNoAds && isScreenOn(watcher))) {
+            VkAdFilterService.stop(watcher)
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         val apps = watcher?.visiblePackages().orEmpty()
         val visible = PACKAGE in apps
@@ -85,21 +102,24 @@ object VkAdFilter {
         when {
             visible -> {
                 startIfFree(watcher!!)
-                if (Prefs(watcher).vkNoAds) ad = VkScreen.scan(watcher)
+                ad = VkScreen.scan(watcher)
             }
             // Во время анимации окон не видно, поэтому выключаем не сразу.
             left(apps) || now - seenAt >= LEAVE_MS -> {
                 watcher?.let { VkAdFilterService.stop(it) }
+                if (now < lookUntil) schedule(1_000L)
                 return
             }
         }
         schedule(if (ad) AD_POLL_MS else POLL_MS)
     }
 
+    private fun isScreenOn(context: Context) = context.getSystemService(PowerManager::class.java).isInteractive
+
     private fun startIfFree(context: Context) {
         if (VkAdFilterService.running || VkAdFilterService.noConsent || !Prefs(context).vkNoAds) return
         if (SystemClock.elapsedRealtime() - VkAdFilterService.revokedAt < VkAdFilterService.REVOKE_PAUSE_MS) return
-        if (!context.getSystemService(PowerManager::class.java).isInteractive) return
+        if (!isScreenOn(context)) return
         if (AutomationController.isTargetActive() || VpnMonitor(context).isVpnUp()) return
         VkAdFilterService.start(context)
     }

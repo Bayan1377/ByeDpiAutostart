@@ -47,7 +47,7 @@ object HappClient {
         val pkg = findPackage(context) ?: return false
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("happ://$host"))
             .setPackage(pkg)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
         return try {
             context.startActivity(intent)
             true

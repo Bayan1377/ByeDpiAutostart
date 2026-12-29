@@ -30,7 +30,7 @@ object HappPlusClient {
         val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE) ?: return false
         val appContext = context.applicationContext
         return try {
-            context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION))
             val handler = Handler(Looper.getMainLooper())
             // Жест и «Назад» по координатам — только когда сверху точно Happ Plus, иначе нажмём в чужом окне.
             // Нажатие по id кнопки потребовало бы canRetrieveWindowContent (чтение экрана всех приложений).

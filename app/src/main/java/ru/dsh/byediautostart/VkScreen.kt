@@ -26,6 +26,9 @@ object VkScreen {
     private var errorAt = 0L
     private var offline = false
     private var skippedAt = 0L
+    private var skipCounted = false
+    /** Когда последний раз видели готовую кнопку «Пропустить». */
+    private var skipSeenAt = 0L
     private var closedAt = 0L
 
     fun reset() {
@@ -63,13 +66,17 @@ object VkScreen {
     }
 
     private fun skipAd(watcher: AppWatcherService, root: AccessibilityNodeInfo, now: Long) {
-        if (now - skippedAt < 2_000L) return
-        val button = root.shown("video_ad_skip") ?: return
-        if (!AdLearner.canSkip(texts(button))) return
+        // Первое нажатие VK Видео часто не принимает, поэтому жмём, пока кнопка не исчезнет.
+        if (now - skippedAt < 250L) return
+        val button = root.shown("video_ad_skip")?.takeIf { AdLearner.canSkip(texts(it)) } ?: return
+        // Кнопка пропала дольше чем на секунду — это уже другая реклама.
+        if (now - skipSeenAt >= 1_000L) skipCounted = false
+        skipSeenAt = now
         val target = generateSequence(button) { it.parent }.take(3).firstOrNull { it.isClickable && it.isEnabled } ?: return
         if (target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             skippedAt = now
-            VkStats.onSkipped(watcher)
+            if (!skipCounted) VkStats.onSkipped(watcher)
+            skipCounted = true
             Log.i(TAG, "Нажато «Пропустить»")
         }
     }
