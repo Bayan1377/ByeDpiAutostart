@@ -5,7 +5,9 @@ import android.content.res.ColorStateList
 import android.graphics.Rect
 import android.net.Uri
 import android.provider.Settings
+import android.text.InputType
 import android.view.View
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -54,6 +56,7 @@ class SettingsActivity : BaseScreenActivity() {
         buildDelaySection(left)
         buildScreenSection(left)
         buildVpnSection(left)
+        buildVideoSection(left)
         buildDataSection(left)
         buildRebootSection(right)
         // «Как начать» всегда доступна в настройках, независимо от состояния автоматизации и разрешений.
@@ -199,6 +202,82 @@ class SettingsActivity : BaseScreenActivity() {
             AutomationController.reloadMode()
         }
         body.addView(group)
+    }
+
+    private fun buildVideoSection(parent: LinearLayout) {
+        val body = addCard(getString(R.string.video_title), parent)
+        body.addView(MaterialSwitch(this).apply {
+            text = getString(R.string.video_switch)
+            isChecked = prefs.videoFix
+            minHeight = dp(48)
+            setTextColor(color(R.color.text_primary))
+            setOnCheckedChangeListener { _, checked ->
+                if (checked && !VideoRoute.isStrategy(prefs.videoStrategy)) {
+                    isChecked = false
+                    askStrategy(enable = true)
+                    return@setOnCheckedChangeListener
+                }
+                if (checked == prefs.videoFix) return@setOnCheckedChangeListener
+                prefs.videoFix = checked
+                VideoServers.reload(context)
+                refresh()
+            }
+        })
+        val state = when {
+            !prefs.videoFix -> R.string.video_state_off
+            prefs.videoIp.isEmpty() -> R.string.video_state_waiting
+            else -> R.string.video_state_on
+        }
+        hint(getString(state), body)
+        // Пока функция выключена, шаги настройки развёрнуты: они нужны сейчас.
+        val first = getString(R.string.video_first)
+        if (prefs.videoFix) addFoldedHint(first, body) else hint(first, body)
+        addFoldedHint(getString(R.string.video_later), body)
+        addFoldedHint(getString(R.string.video_hint), body)
+        addButton(body, getString(R.string.video_strategy)) { askStrategy(enable = false) }
+        if (!prefs.videoFix) return
+        addButton(body, getString(R.string.video_check)) {
+            Toast.makeText(this, R.string.video_checking, Toast.LENGTH_SHORT).show()
+            VideoServers.checkNow(this) { result ->
+                val text = when (result) {
+                    VideoServers.Result.OK -> R.string.video_result_ok
+                    VideoServers.Result.CHANGED -> R.string.video_result_changed
+                    VideoServers.Result.NOTHING_WORKS -> R.string.notif_video_title
+                    VideoServers.Result.NOT_RUNNING -> R.string.video_result_not_running
+                }
+                Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
+                if (!isDestroyed) refresh()
+            }
+        }
+    }
+
+    private fun askStrategy(enable: Boolean) {
+        val input = EditText(this).apply {
+            setText(prefs.videoStrategy)
+            hint = "-o1 -a1"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        val box = LinearLayout(this).apply {
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(input, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.video_strategy)
+            .setMessage(R.string.video_strategy_message)
+            .setView(box)
+            .setPositiveButton(R.string.video_strategy_save) { _, _ ->
+                val value = input.text.toString().trim()
+                if (!VideoRoute.isStrategy(value)) {
+                    Toast.makeText(this, R.string.video_strategy_wrong, Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                prefs.videoStrategy = value
+                if (enable) prefs.videoFix = true
+                if (prefs.videoFix) VideoServers.reload(this)
+                refresh()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun showVpnDownloadDialog(app: VpnAppRegistry.App) {

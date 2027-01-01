@@ -73,6 +73,7 @@ object HealthMonitor {
             // Следующее открытие проверяем сразу, не дожидаясь остатка 30 секунд.
             lastProbeAt = 0L
             resetStrategy(app)
+            VideoServers.onLeft(app)
             return
         }
         if (!internetUp) return
@@ -82,6 +83,7 @@ object HealthMonitor {
             return
         }
         probeIfDue(app, now)
+        VideoServers.onTick(app)
     }
 
     fun hasInternet(context: Context): Boolean = isInternetAvailable(context)

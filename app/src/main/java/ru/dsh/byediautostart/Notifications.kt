@@ -28,6 +28,7 @@ object Notifications {
     const val ID_STRATEGY = 14
     const val ID_ACCESSIBILITY = 15
     const val ID_MEMORY = 16
+    const val ID_VIDEO = 17
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -128,6 +129,13 @@ object Notifications {
         notify(context, ID_STRATEGY, builder.build())
     }
 
+    fun alertVideo(context: Context) {
+        val title = context.getString(R.string.notif_video_title)
+        val text = context.getString(R.string.notif_video_text)
+        AlertLog.add(context, "video", title, text)
+        notify(context, ID_VIDEO, alertBase(context, title, text).build())
+    }
+
     fun alertAccessibility(context: Context) {
         val title = context.getString(R.string.notif_accessibility_title)
         val text = context.getString(R.string.notif_accessibility_text)
@@ -172,6 +180,7 @@ object Notifications {
             ID_MISSING,
             ID_NO_INTERNET,
             ID_STRATEGY,
+            ID_VIDEO,
             ID_ACCESSIBILITY,
         ).forEach { cancel(context, it) }
     }

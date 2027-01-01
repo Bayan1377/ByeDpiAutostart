@@ -144,6 +144,7 @@ class AppWatcherService : AccessibilityService() {
                 if (pkg.isBlank()) return
                 deliverForeground(pkg, allowVisibleTarget = true)
                 VkAdFilter.onWindows(this, pkg)
+                StrategyReader.onWindows(this, pkg)
             }
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
                 // YouTube/другое целевое приложение может быть в плавающем или PiP-окне,
@@ -159,6 +160,7 @@ class AppWatcherService : AccessibilityService() {
                     }
                 }
                 VkAdFilter.onWindows(this, null)
+                StrategyReader.onWindows(this, null)
             }
         }
     }

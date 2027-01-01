@@ -439,6 +439,8 @@ object AutomationController {
         val p = prefs ?: return
         p.enabled = value
         stoppedFor = null
+        // Без автоматизации за адресом видеосервера никто не следит: возвращаем обычную стратегию после команды «выключить».
+        if (!value) VideoServers.reload(app, delayMs = 1_500L)
         if (!value) {
             val wasUp = ownWorking()
             stopOwn()

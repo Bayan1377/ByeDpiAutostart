@@ -95,9 +95,17 @@ object ByeDpiClient {
         return info.signatures?.map { it.toByteArray() } ?: emptyList()
     }
 
-    fun start(context: Context, pkg: String): Boolean = send(context, pkg, start = true)
+    fun start(context: Context, pkg: String): Boolean = send(context, pkg) { putExtra("only_start", true) }
 
-    fun stop(context: Context, pkg: String): Boolean = send(context, pkg, start = false)
+    fun stop(context: Context, pkg: String): Boolean = send(context, pkg) { putExtra("only_stop", true) }
+
+    /** Меняет стратегию; работающий ByeByeDPI возьмёт её после перезапуска. */
+    fun setStrategy(context: Context, pkg: String, strategy: String): Boolean =
+        send(context, pkg) { putExtra("strategy", strategy).putExtra("only_update", true) }
+
+    /** Перезапускает работающий ByeByeDPI, если стратегия отличается от сохранённой; с той же — выключает VPN. */
+    fun restart(context: Context, pkg: String, strategy: String): Boolean =
+        send(context, pkg) { putExtra("strategy", strategy) }
 
     fun openApp(context: Context, pkg: String): Boolean {
         val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return false
@@ -121,16 +129,16 @@ object ByeDpiClient {
     }
 
     /** Без NO_USER_ACTION играющее видео решит, что из него выходят, и свернётся в маленькое окно. */
-    private fun send(context: Context, pkg: String, start: Boolean): Boolean {
+    private fun send(context: Context, pkg: String, extras: Intent.() -> Intent): Boolean {
         val intent = Intent()
             .setComponent(ComponentName(pkg, pkg + TOGGLE_SUFFIX))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
-            .putExtra(if (start) "only_start" else "only_stop", true)
+            .extras()
         return try {
             context.startActivity(intent)
             true
         } catch (e: Exception) {
-            Log.e(TAG, "Команда ${if (start) "start" else "stop"} не отправлена", e)
+            Log.e(TAG, "Команда не отправлена", e)
             false
         }
     }

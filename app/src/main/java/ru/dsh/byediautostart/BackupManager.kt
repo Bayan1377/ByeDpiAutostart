@@ -65,6 +65,10 @@ object BackupManager {
         }
         if (values.isEmpty()) throw IllegalArgumentException("В файле нет настроек")
         val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // Стратегия в ByeByeDPI от копии не меняется: помним здешнюю и то, что её нужно вернуть.
+        val old = Prefs(context)
+        val routed = old.videoRouted
+        val strategy = old.videoStrategy
         val edit = sp.edit().clear()
         values.forEach { (key, value) ->
             when (value) {
@@ -74,6 +78,8 @@ object BackupManager {
                 is Set<*> -> edit.putStringSet(key, value.map { it.toString() }.toSet())
             }
         }
+        if (strategy.isNotEmpty()) edit.putString("video_strategy", strategy)
+        edit.putBoolean("video_routed", routed)
         edit.apply()
         val p = Prefs(context)
         ThemeManager.apply(p)
@@ -81,6 +87,7 @@ object BackupManager {
         AutomationController.reloadMode()
         QuietVideoService.reload()
         VkAdFilter.reload(context)
+        VideoServers.reload(context)
         if (p.enabled) WatchdogService.start(context) else WatchdogService.stop(context)
         ScheduleManager.reschedule(context)
         RebootReminder.check(context)
@@ -90,14 +97,14 @@ object BackupManager {
     }
 
     private val BOOLEANS = setOf(
-        "enabled", "dark_theme", "ring_animation", "quiet_video", "vk_no_ads", "vk_skip_ads", "vk_close_note",
+        "enabled", "dark_theme", "ring_animation", "quiet_video", "vk_no_ads", "vk_skip_ads", "vk_close_note", "video_fix",
         "defaults_initialized",
         "screen_off_keep_vpn", "schedule_enabled", "wallpaper_background",
     )
     private val LONGS = setOf("shutdown_delay_ms", "reboot_limit_gb")
     private val SETS = setOf("targets", "vpn_targets")
     private val STRINGS = setOf(
-        "theme_style", "vpn_mode", "custom_vpn_package", "per_app_delays", "active_profile_id",
+        "theme_style", "video_strategy", "vpn_mode", "custom_vpn_package", "per_app_delays", "active_profile_id",
         "profiles_json", "schedule_rules_json", HistoryStore.KEY,
     )
 

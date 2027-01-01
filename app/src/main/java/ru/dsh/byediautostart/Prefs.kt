@@ -70,6 +70,31 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_VK_CLOSE_NOTE, vkNoAds)
         set(value) = sp.edit().putBoolean(KEY_VK_CLOSE_NOTE, value).apply()
 
+    /** Вести видеосерверы YouTube на рабочий адрес. Меняет стратегию ByeByeDPI, поэтому по умолчанию выключено. */
+    var videoFix: Boolean
+        get() = sp.getBoolean(KEY_VIDEO_FIX, false)
+        set(value) = sp.edit().putBoolean(KEY_VIDEO_FIX, value).apply()
+
+    /** Обычная стратегия ByeByeDPI: её читает StrategyReader с экрана или вписывает пользователь. */
+    var videoStrategy: String
+        get() = sp.getString(KEY_VIDEO_STRATEGY, "") ?: ""
+        set(value) = sp.edit().putString(KEY_VIDEO_STRATEGY, value).apply()
+
+    /** Адрес, на который сейчас ведём видеосерверы; пусто — работает обычная стратегия. */
+    var videoIp: String
+        get() = sp.getString(KEY_VIDEO_IP, "") ?: ""
+        set(value) = sp.edit().putString(KEY_VIDEO_IP, value).apply()
+
+    /** В ByeByeDPI стоит стратегия с нашим адресом, и обычную нужно будет вернуть. */
+    var videoRouted: Boolean
+        get() = sp.getBoolean(KEY_VIDEO_ROUTED, videoIp.isNotEmpty())
+        set(value) = sp.edit().putBoolean(KEY_VIDEO_ROUTED, value).apply()
+
+    /** Работавшие адреса: «сеть адрес|время». */
+    var videoSaved: Set<String>
+        get() = sp.getStringSet(KEY_VIDEO_SAVED, emptySet())?.toSet() ?: emptySet()
+        set(value) = sp.edit().putStringSet(KEY_VIDEO_SAVED, value).apply()
+
     /** С какой занятой подкачки (ГБ) предлагать перезагрузку; 0 — не напоминать. */
     var rebootLimitGb: Int
         get() = sp.getLong(KEY_REBOOT_LIMIT, 0L).toInt().takeIf { it in RebootReminder.LIMITS } ?: 0
@@ -245,6 +270,11 @@ class Prefs(context: Context) {
         private const val KEY_VK_NO_ADS = "vk_no_ads"
         private const val KEY_VK_SKIP_ADS = "vk_skip_ads"
         private const val KEY_VK_CLOSE_NOTE = "vk_close_note"
+        private const val KEY_VIDEO_FIX = "video_fix"
+        private const val KEY_VIDEO_STRATEGY = "video_strategy"
+        private const val KEY_VIDEO_IP = "video_ip"
+        private const val KEY_VIDEO_ROUTED = "video_routed"
+        private const val KEY_VIDEO_SAVED = "video_saved"
         private const val KEY_REBOOT_LIMIT = "reboot_limit_gb"
         private const val KEY_REBOOT_BOOT = "reboot_boot"
         private const val KEY_REBOOT_DUE = "reboot_due"
