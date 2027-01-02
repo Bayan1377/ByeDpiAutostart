@@ -56,7 +56,6 @@ class SettingsActivity : BaseScreenActivity() {
         buildDelaySection(left)
         buildScreenSection(left)
         buildVpnSection(left)
-        buildBrowserSection(left)
         buildVideoSection(left)
         buildDataSection(left)
         buildRebootSection(right)
@@ -201,75 +200,8 @@ class SettingsActivity : BaseScreenActivity() {
             if (pkg == null && prefs.vpnMode == Prefs.VPN_MODE_CUSTOM) prefs.vpnMode = Prefs.VPN_MODE_AUTO
             if (pkg != null && intent.getBooleanExtra(EXTRA_PICK_VPN, false)) prefs.vpnMode = Prefs.VPN_MODE_CUSTOM
             AutomationController.reloadMode()
-            // Режим мог смениться, а от него зависит карточка «Замедленные сайты».
-            group.post { if (!isDestroyed) refresh() }
         }
         body.addView(group)
-    }
-
-    /** Сайты, которые провайдер замедляет: ByeByeDPI включается при открытии выбранного браузера. */
-    private fun buildBrowserSection(parent: LinearLayout) {
-        val body = addCard(getString(R.string.browser_title), parent)
-        val browsers = TargetPackages.BROWSERS
-            .filter { packageManager.getLaunchIntentForPackage(it) != null }
-            .map { it to appLabel(it) }
-            .sortedBy { it.second.lowercase() }
-        val chosen = browsers.firstOrNull { it.first == prefs.browserPackage }
-        body.addView(MaterialSwitch(this).apply {
-            text = getString(R.string.browser_switch)
-            isChecked = prefs.browserVpn && chosen != null
-            isEnabled = browsers.isNotEmpty()
-            minHeight = dp(48)
-            setTextColor(color(R.color.text_primary))
-            setOnCheckedChangeListener { _, checked ->
-                if (checked && chosen == null) {
-                    isChecked = false
-                    askBrowser(browsers)
-                    return@setOnCheckedChangeListener
-                }
-                if (checked == (prefs.browserVpn && chosen != null)) return@setOnCheckedChangeListener
-                setBrowser(checked, prefs.browserPackage)
-            }
-        })
-        val on = prefs.browserVpn && chosen != null
-        val state = when {
-            browsers.isEmpty() -> getString(R.string.browser_state_none)
-            prefs.browserVpn && chosen == null -> getString(R.string.browser_state_missing)
-            !on -> getString(R.string.browser_state_off)
-            prefs.vpnMode == Prefs.VPN_MODE_CUSTOM && prefs.customVpnPackage != null -> getString(
-                R.string.browser_state_custom,
-                VpnAppRegistry.find(this, prefs.customVpnPackage)?.label ?: getString(R.string.browser_state_own),
-            )
-            else -> getString(R.string.browser_state_on, chosen?.second)
-        }
-        hint(state, body)
-        if (browsers.isEmpty()) return
-        // Без этого шага функция не действует, поэтому он всегда развёрнут.
-        hint(getString(R.string.browser_first), body)
-        addFoldedHint(getString(R.string.browser_hint), body)
-        if (browsers.size > 1 && on) addButton(body, getString(R.string.browser_pick)) { askBrowser(browsers) }
-        addButton(body, getString(R.string.byedpi_open)) { ToolsActions.openByeDpi(this) }
-    }
-
-    private fun setBrowser(on: Boolean, pkg: String?) {
-        prefs.browserPackage = pkg
-        prefs.browserVpn = on
-        AutomationController.reloadTargets()
-        refresh()
-    }
-
-    private fun askBrowser(browsers: List<Pair<String, String>>) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.browser_pick)
-            .setSingleChoiceItems(
-                browsers.map { it.second }.toTypedArray(),
-                browsers.indexOfFirst { it.first == prefs.browserPackage },
-            ) { dialog, index ->
-                dialog.dismiss()
-                setBrowser(true, browsers[index].first)
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
     }
 
     private fun buildVideoSection(parent: LinearLayout) {

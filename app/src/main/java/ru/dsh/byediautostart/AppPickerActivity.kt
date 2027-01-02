@@ -8,6 +8,7 @@ import android.text.TextWatcher
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.GridLayoutManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import ru.dsh.byediautostart.databinding.ActivityAppPickerBinding
 
 class AppPickerActivity : AppCompatActivity() {
@@ -39,7 +40,7 @@ class AppPickerActivity : AppCompatActivity() {
             ?: if (isVpnList) prefs.targets else prefs.vpnTargets
         this.otherList = otherList
 
-        adapter = AppListAdapter(selected) { _, _ ->
+        adapter = AppListAdapter(selected) { pkg, checked ->
             val p = profile
             if (p != null) {
                 if (isVpnList) {
@@ -62,6 +63,7 @@ class AppPickerActivity : AppCompatActivity() {
                 ProfileStore.syncCurrent(this, prefs)
                 AutomationController.reloadTargets()
             }
+            if (checked && pkg in TargetPackages.BROWSERS) explainBrowser()
         }
         adapter.onCountChanged = { count -> binding.tvEmpty.isVisible = count == 0 }
 
@@ -88,6 +90,16 @@ class AppPickerActivity : AppCompatActivity() {
         loadApps()
     }
 
+    /** Без отметки в самой ByeByeDPI сайты могут пойти мимо VPN, а снаружи её не видно. */
+    private fun explainBrowser() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.browser_marked_title)
+            .setMessage(R.string.browser_marked_text)
+            .setPositiveButton(R.string.browser_marked_ok, null)
+            .setNeutralButton(R.string.byedpi_open) { _, _ -> ToolsActions.openByeDpi(this) }
+            .show()
+    }
+
     private fun loadApps() {
         val selected = profile?.let { if (isVpnList) it.vpnTargets else it.targets }
             ?: if (isVpnList) prefs.vpnTargets else prefs.targets
@@ -104,8 +116,8 @@ class AppPickerActivity : AppCompatActivity() {
                 val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
                 if (pkg == packageName || !seen.add(pkg)) return@mapNotNull null
                 if (pkg in otherList) return@mapNotNull null
-                // Браузеры в списки не сохраняются, поэтому и не предлагаем.
-                if (pkg in TargetPackages.BROWSERS) return@mapNotNull null
+                // В список своего VPN браузеры не сохраняются, поэтому там и не предлагаем.
+                if (isVpnList && pkg in TargetPackages.BROWSERS) return@mapNotNull null
                 InstalledApp(
                     packageName = pkg,
                     label = info.loadLabel(pm).toString(),

@@ -37,7 +37,7 @@ object ProfileStore {
                     list += AutomationProfile(
                         id = o.optString("id"),
                         name = o.optString("name", "Профиль"),
-                        targets = o.optJSONArray("targets").toStringSet() - TargetPackages.BROWSERS,
+                        targets = o.optJSONArray("targets").toStringSet(),
                         vpnTargets = o.optJSONArray("vpnTargets").toStringSet() - TargetPackages.BROWSERS,
                         vpnMode = o.optString("vpnMode", Prefs.VPN_MODE_AUTO),
                         customVpnPackage = o.optString("customVpnPackage").takeIf { it.isNotBlank() && it != "null" },
@@ -76,6 +76,20 @@ object ProfileStore {
         if (dirty) save(context, list)
         return list
     }
+
+    /** Один раз после обновления с 3.10 и старше: выбранный там браузер становится обычной отметкой в списках. */
+    fun moveBrowserToList(context: Context, prefs: Prefs) {
+        if (prefs.browsersInList) return
+        val browser = prefs.oldBrowser
+        val list = load(context, prefs)
+        list.forEach { it.targets = withOldBrowser(it.targets, browser) }
+        save(context, list)
+        prefs.browserMoved(withOldBrowser(prefs.targets, browser))
+    }
+
+    /** Отметки браузеров из версий до 1.39 давно не действовали, поэтому и теперь не оживают. */
+    internal fun withOldBrowser(targets: Set<String>, browser: String?): Set<String> =
+        targets - TargetPackages.BROWSERS + setOfNotNull(browser)
 
     fun save(context: Context, list: List<AutomationProfile>) {
         val arr = JSONArray()

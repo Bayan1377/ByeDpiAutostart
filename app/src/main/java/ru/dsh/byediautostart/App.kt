@@ -7,6 +7,7 @@ class App : Application() {
         super.onCreate()
         val prefs = Prefs(this)
         prefs.initializeDefaults()
+        ProfileStore.moveBrowserToList(this, prefs)
         ProfileStore.load(this, prefs)
         ThemeManager.apply(prefs)
         Notifications.ensureChannels(this)

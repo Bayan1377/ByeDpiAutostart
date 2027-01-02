@@ -20,8 +20,8 @@ android {
         applicationId = "ru.dsh.byediautostart"
         minSdk = 26
         targetSdk = 36
-        versionCode = 97
-        versionName = "3.10.1"
+        versionCode = 98
+        versionName = "3.10.2"
     }
 
     signingConfigs {

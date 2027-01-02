@@ -27,7 +27,6 @@
     <string name="btn_install">Установить</string>
 
     <string name="pick_apps">Приложения ByeByeDPI</string>
-    <string name="pick_apps_browser">Вместе с браузером: %1$s</string>
     <string name="pick_apps_title">Приложения ByeByeDPI</string>
     <string name="pick_vpn_apps">Приложения через VPN</string>
     <string name="pick_vpn_apps_title">Приложения через VPN</string>
@@ -145,17 +144,9 @@
     <string name="byedpi_install_downloading">Загрузка ByeByeDPI…</string>
     <string name="byedpi_install_progress">Скачано: %1$d%%</string>
     <string name="byedpi_install_busy">Загрузка уже идёт</string>
-    <string name="browser_title">Замедленные сайты</string>
-    <string name="browser_switch">Включать для браузера</string>
-    <string name="browser_state_off">Выключено: браузер открывается без ByeByeDPI.</string>
-    <string name="browser_state_on">ByeByeDPI включается, когда открыт %1$s.</string>
-    <string name="browser_state_custom">Сейчас не действует: на главном экране выбран %1$s. Переключите на «Авто» или «ByeByeDPI».</string>
-    <string name="browser_state_own">свой VPN</string>
-    <string name="browser_state_missing">Выбранного браузера больше нет на телефоне. Включите переключатель и выберите другой.</string>
-    <string name="browser_state_none">Подходящего браузера на телефоне нет.</string>
-    <string name="browser_first">Что сделать в первый раз\n1. Включите переключатель и выберите браузер.\n2. Откройте ByeByeDPI, выключите в нём VPN и зайдите в настройки.\n3. Посмотрите «Фильтр приложений». «Нет» — всё готово. «Белый список» — нажмите «Выбрать приложения» и отметьте браузер, иначе сайты пойдут мимо. В «Чёрном списке» его быть не должно.</string>
-    <string name="browser_hint">Что важно знать\n• Помогает сайтам, которые провайдер замедляет или закрывает. Если сайт сам не пускает из вашей страны, нужен обычный VPN.\n• Пока открыт этот браузер, VPN включён для всех сайтов. Банки и государственные сервисы могут это заметить: для них удобнее другой браузер.\n• После выхода из браузера VPN выключится, как для остальных приложений.</string>
-    <string name="browser_pick">Выбрать браузер</string>
+    <string name="browser_marked_title">Браузер в списке</string>
+    <string name="browser_marked_text">Пока он открыт, ByeByeDPI будет включён для всех сайтов. Банки и государственные сервисы могут это заметить.\n\nЕсли в «Фильтре приложений» ByeByeDPI выбран «Белый список», отметьте браузер и там, иначе сайты пойдут мимо.\n\nКогда на главном экране выбран свой VPN, отметка не действует.</string>
+    <string name="browser_marked_ok">Понятно</string>
     <string name="video_title">Видеосерверы YouTube</string>
     <string name="video_switch">Чинить видеосерверы YouTube</string>
     <string name="video_state_off">Выключено: ByeByeDPI работает как обычно.</string>

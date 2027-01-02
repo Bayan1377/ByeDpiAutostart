@@ -83,6 +83,7 @@ object BackupManager {
         edit.apply()
         val p = Prefs(context)
         ThemeManager.apply(p)
+        ProfileStore.moveBrowserToList(context, p)
         ProfileStore.load(context, p)
         AutomationController.reloadMode()
         QuietVideoService.reload()
@@ -97,8 +98,9 @@ object BackupManager {
     }
 
     private val BOOLEANS = setOf(
-        "enabled", "dark_theme", "ring_animation", "quiet_video", "vk_no_ads", "vk_skip_ads", "vk_close_note", "video_fix", "browser_vpn",
-        "defaults_initialized",
+        "enabled", "dark_theme", "ring_animation", "quiet_video", "vk_no_ads", "vk_skip_ads", "vk_close_note", "video_fix",
+        // browser_vpn и browser_package бывают только в копиях версии 3.10.
+        "browsers_in_list", "browser_vpn", "defaults_initialized",
         "screen_off_keep_vpn", "schedule_enabled", "wallpaper_background",
     )
     private val LONGS = setOf("shutdown_delay_ms", "reboot_limit_gb")

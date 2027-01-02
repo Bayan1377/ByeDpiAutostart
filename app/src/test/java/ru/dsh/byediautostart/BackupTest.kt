@@ -13,6 +13,7 @@ class BackupTest {
         assertEquals(false, BackupManager.convert("vk_skip_ads", false))
         assertEquals(false, BackupManager.convert("vk_close_note", false))
         assertEquals(true, BackupManager.convert("video_fix", true))
+        assertEquals(true, BackupManager.convert("browsers_in_list", true))
         assertEquals(true, BackupManager.convert("browser_vpn", true))
         assertEquals("com.android.chrome", BackupManager.convert("browser_package", "com.android.chrome"))
         assertEquals("-o1 -a1", BackupManager.convert("video_strategy", "-o1 -a1"))

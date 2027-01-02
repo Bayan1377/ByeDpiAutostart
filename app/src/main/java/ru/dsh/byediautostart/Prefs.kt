@@ -14,8 +14,8 @@ class Prefs(context: Context) {
         set(value) = sp.edit().putBoolean(KEY_ENABLED, value).apply()
 
     var targets: Set<String>
-        get() = (sp.getStringSet(KEY_TARGETS, DEFAULT_TARGETS)?.toSet() ?: DEFAULT_TARGETS) - TargetPackages.BROWSERS
-        set(value) = sp.edit().putStringSet(KEY_TARGETS, value - TargetPackages.BROWSERS).apply()
+        get() = sp.getStringSet(KEY_TARGETS, DEFAULT_TARGETS)?.toSet() ?: DEFAULT_TARGETS
+        set(value) = sp.edit().putStringSet(KEY_TARGETS, value).apply()
 
     /** Приложения, для которых запускается выбранный пользовательский VPN. */
     var vpnTargets: Set<String>
@@ -24,23 +24,26 @@ class Prefs(context: Context) {
 
     /** Какой список целей относится к текущему режиму. */
     fun targetsForMode(): Set<String> =
-        targetsFor(vpnMode, customVpnPackage != null, targets, vpnTargets, browserPackage.takeIf { browserVpn })
+        targetsFor(vpnMode, customVpnPackage != null, targets, vpnTargets)
 
-    /** Всё, что сейчас идёт через ByeByeDPI: список [list] и браузер, если он действует. Для счётчиков на экранах. */
-    fun withBrowser(
-        list: Set<String> = targets,
-        mode: String = vpnMode,
-        customVpn: String? = customVpnPackage,
-    ): Set<String> = withBrowser(mode, customVpn != null, list, browserPackage.takeIf { browserVpn })
+    /**
+     * До 3.10.2 браузеров в списках не было, а один выбирался отдельной настройкой.
+     * false — настройки ещё старые, их переносит [ProfileStore.moveBrowserToList].
+     */
+    val browsersInList: Boolean
+        get() = sp.getBoolean(KEY_BROWSERS_IN_LIST, false)
 
-    /** Включать ByeByeDPI при открытии браузера [browserPackage]. В списки браузеры по-прежнему не попадают. */
-    var browserVpn: Boolean
-        get() = sp.getBoolean(KEY_BROWSER_VPN, false)
-        set(value) = sp.edit().putBoolean(KEY_BROWSER_VPN, value).apply()
+    /** Браузер, включённый отдельной настройкой в 3.10. */
+    val oldBrowser: String?
+        get() = sp.getString(KEY_BROWSER_PACKAGE, null)
+            ?.takeIf { it in TargetPackages.BROWSERS && sp.getBoolean(KEY_BROWSER_VPN, false) }
 
-    var browserPackage: String?
-        get() = sp.getString(KEY_BROWSER_PACKAGE, null)?.takeIf { it in TargetPackages.BROWSERS }
-        set(value) = sp.edit().putString(KEY_BROWSER_PACKAGE, value).apply()
+    fun browserMoved(targets: Set<String>) = sp.edit()
+        .putStringSet(KEY_TARGETS, targets)
+        .putBoolean(KEY_BROWSERS_IN_LIST, true)
+        .remove(KEY_BROWSER_VPN)
+        .remove(KEY_BROWSER_PACKAGE)
+        .apply()
 
     /** Пакет ByeByeDPI, найденный при первом запуске. */
     var byeDpiPackage: String?
@@ -287,6 +290,7 @@ class Prefs(context: Context) {
         private const val KEY_VIDEO_IP = "video_ip"
         private const val KEY_VIDEO_ROUTED = "video_routed"
         private const val KEY_VIDEO_SAVED = "video_saved"
+        private const val KEY_BROWSERS_IN_LIST = "browsers_in_list"
         private const val KEY_BROWSER_VPN = "browser_vpn"
         private const val KEY_BROWSER_PACKAGE = "browser_package"
         private const val KEY_REBOOT_LIMIT = "reboot_limit_gb"
@@ -318,24 +322,16 @@ class Prefs(context: Context) {
         const val VPN_MODE_CUSTOM = "custom"
         const val DELAY_NEVER = -1L
 
-        internal fun withBrowser(mode: String, hasCustomVpn: Boolean, targets: Set<String>, browser: String?): Set<String> =
-            if (browser == null || mode == VPN_MODE_CUSTOM && hasCustomVpn) targets else targets + browser
-
-        /** [browser] — выбранный браузер: он идёт через ByeByeDPI, поэтому в режиме «Свой VPN» не действует. */
         internal fun targetsFor(
             mode: String,
             hasCustomVpn: Boolean,
             targets: Set<String>,
             vpnTargets: Set<String>,
-            browser: String?,
-        ): Set<String> {
-            val byeDpi = withBrowser(mode, hasCustomVpn, targets, browser)
-            return when (mode) {
-                VPN_MODE_CUSTOM -> if (hasCustomVpn) vpnTargets else byeDpi
-                // «Авто» — все приложения из обоих списков: для каждого выбирается свой VPN.
-                VPN_MODE_AUTO -> byeDpi + vpnTargets
-                else -> byeDpi
-            }
+        ): Set<String> = when (mode) {
+            VPN_MODE_CUSTOM -> if (hasCustomVpn) vpnTargets else targets
+            // «Авто» — все приложения из обоих списков: для каждого выбирается свой VPN.
+            VPN_MODE_AUTO -> targets + vpnTargets
+            else -> targets
         }
 
         private val LEGACY_TARGETS: Set<String> = setOf(

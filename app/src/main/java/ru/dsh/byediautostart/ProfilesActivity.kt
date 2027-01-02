@@ -68,7 +68,7 @@ class ProfilesActivity : BaseScreenActivity() {
             else -> "Авто"
         }
         hint(
-            "Приложения: ByeByeDPI ${TargetPackages.installedCount(this, prefs.withBrowser(p.targets, p.vpnMode, p.customVpnPackage))}, VPN ${TargetPackages.installedCount(this, p.vpnTargets)}\n" +
+            "Приложения: ByeByeDPI ${TargetPackages.installedCount(this, p.targets)}, VPN ${TargetPackages.installedCount(this, p.vpnTargets)}\n" +
                 "Режим: $mode\nВыключение: ${formatDelay(p.shutdownDelayMs)}",
             body,
         )

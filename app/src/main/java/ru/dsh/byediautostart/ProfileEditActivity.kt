@@ -60,13 +60,10 @@ class ProfileEditActivity : BaseScreenActivity() {
         val lists = addCard("Списки приложений")
         addRow(
             lists,
-            button("ByeByeDPI: ${TargetPackages.installedCount(this, prefs.withBrowser(p.targets, p.vpnMode, p.customVpnPackage))}") { openPicker(p.id, false) },
+            button("ByeByeDPI: ${TargetPackages.installedCount(this, p.targets)}") { openPicker(p.id, false) },
             button("VPN: ${TargetPackages.installedCount(this, p.vpnTargets)}") { openPicker(p.id, true) },
         )
         hint("ByeByeDPI — приложения, для которых запускается ByeByeDPI. VPN — приложения, для которых запускается выбранный «Свой VPN». В режиме «Авто» используются оба списка.", lists)
-        TargetPackages.installed(this, prefs.withBrowser(p.targets, p.vpnMode, p.customVpnPackage) - p.targets)
-            .firstOrNull()
-            ?.let { hint(getString(R.string.pick_apps_browser, appLabel(it)), lists) }
 
         val vpnCard = addCard("Режим VPN")
         val group = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
@@ -89,8 +86,6 @@ class ProfileEditActivity : BaseScreenActivity() {
                     if (mode == Prefs.VPN_MODE_CUSTOM) p.customVpnPackage = pkg
                     changed = true
                     save()
-                    // От режима зависит, считается ли браузер.
-                    group.post { if (!isDestroyed) refresh() }
                 }
             }
             group.addView(rb)
