@@ -113,10 +113,13 @@ class MainActivity : BaseScreenActivity() {
         addQuietVideo(left)
         addUpdateCard(right)
         addVpnChoice(right)
+        val byeDpiApps = TargetPackages.installed(this, prefs.withBrowser())
+        val browser = (byeDpiApps - prefs.targets).firstOrNull()
         addRowCard(
             R.drawable.ic_apps,
-            "${getString(R.string.pick_apps)}\u00A0·\u00A0${TargetPackages.installedCount(this, prefs.targets)}",
-            null,
+            "${getString(R.string.pick_apps)}\u00A0·\u00A0${byeDpiApps.size}",
+            // В самом списке браузера нет: поясняем, откуда ещё одно приложение.
+            browser?.let { getString(R.string.pick_apps_browser, appLabel(it)) },
             right,
         ) { startActivity(Intent(this, AppPickerActivity::class.java)) }
         addRowCard(
@@ -297,7 +300,7 @@ class MainActivity : BaseScreenActivity() {
         val custom = VpnAppRegistry.find(this, prefs.customVpnPackage)
         val vpnTargets = TargetPackages.installed(this, prefs.vpnTargets)
         val vpnCount = vpnTargets.size
-        val byedpiTargets = TargetPackages.installed(this, prefs.targets)
+        val byedpiTargets = TargetPackages.installed(this, prefs.withBrowser())
         val byedpiCount = byedpiTargets.size
         val singleVpn = vpnTargets.singleOrNull()?.let { appLabel(it) }
         val singleByeDpi = byedpiTargets.singleOrNull()?.let { appLabel(it) }
@@ -474,6 +477,8 @@ class MainActivity : BaseScreenActivity() {
         }
         val targets = prefs.targetsForMode()
         if (targets != countedTargets) {
+            // Расписание сменило профиль при открытом экране: строки со счётом тоже устарели.
+            if (countedTargets != null) handler.post { if (!isDestroyed) refresh() }
             countedTargets = targets.toSet()
             targetCount = TargetPackages.installedCount(this, targets)
         }

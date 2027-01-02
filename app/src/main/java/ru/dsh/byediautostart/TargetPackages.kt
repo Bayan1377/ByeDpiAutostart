@@ -22,11 +22,18 @@ object TargetPackages {
         false
     }
 
+    /** Отключённое в настройках телефона приложение открыть нельзя, поэтому в счёт оно не идёт. */
+    private fun isUsable(context: Context, pkg: String): Boolean = try {
+        context.packageManager.getApplicationInfo(pkg, 0).enabled
+    } catch (_: Exception) {
+        false
+    }
+
     fun installed(context: Context, packages: Set<String>): Set<String> =
-        packages.filterTo(linkedSetOf()) { isInstalled(context, it) }
+        packages.filterTo(linkedSetOf()) { isUsable(context, it) }
 
     fun installedCount(context: Context, packages: Set<String>): Int =
-        packages.count { isInstalled(context, it) }
+        packages.count { isUsable(context, it) }
 
     /**
      * Браузеры не попадают в списки приложений: открытие браузера должно выключать VPN,

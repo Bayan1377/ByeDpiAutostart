@@ -27,6 +27,7 @@
     <string name="btn_install">Установить</string>
 
     <string name="pick_apps">Приложения ByeByeDPI</string>
+    <string name="pick_apps_browser">Вместе с браузером: %1$s</string>
     <string name="pick_apps_title">Приложения ByeByeDPI</string>
     <string name="pick_vpn_apps">Приложения через VPN</string>
     <string name="pick_vpn_apps_title">Приложения через VPN</string>

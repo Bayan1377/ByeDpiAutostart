@@ -184,5 +184,5 @@ APK появится в `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Версия
 
-Текущая версия — **3.10.0**. История изменений — в
+Текущая версия — **3.10.1**. История изменений — в
 [релизах](https://github.com/Bayan1377/ByeDpiAutostart/releases) и [CODE-LOG.md](CODE-LOG.md).

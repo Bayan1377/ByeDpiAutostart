@@ -25,6 +25,24 @@ class BrowserTargetTest {
     }
 
     @Test
+    fun `счёт ByeByeDPI сходится с общим счётом`() {
+        for (mode in listOf(Prefs.VPN_MODE_AUTO, Prefs.VPN_MODE_BYEDPI, Prefs.VPN_MODE_CUSTOM)) {
+            for (browser in listOf(chrome, null)) {
+                val byeDpi = Prefs.withBrowser(mode, true, setOf("youtube"), browser)
+                val all = targets(mode, true, browser)
+                val expected = when (mode) {
+                    Prefs.VPN_MODE_AUTO -> byeDpi + "telegram"
+                    Prefs.VPN_MODE_BYEDPI -> byeDpi
+                    else -> setOf("telegram")
+                }
+                assertEquals(expected, all)
+                assertEquals(browser in all, browser in byeDpi)
+            }
+        }
+        assertEquals(setOf("youtube", chrome), Prefs.withBrowser(Prefs.VPN_MODE_CUSTOM, false, setOf("youtube"), chrome))
+    }
+
+    @Test
     fun `без выбранного браузера всё как раньше`() {
         assertEquals(setOf("youtube", "telegram"), targets(Prefs.VPN_MODE_AUTO, true, null))
         assertEquals(setOf("youtube"), targets(Prefs.VPN_MODE_BYEDPI, true, null))

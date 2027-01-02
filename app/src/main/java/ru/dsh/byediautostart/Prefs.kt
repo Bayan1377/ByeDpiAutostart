@@ -26,6 +26,13 @@ class Prefs(context: Context) {
     fun targetsForMode(): Set<String> =
         targetsFor(vpnMode, customVpnPackage != null, targets, vpnTargets, browserPackage.takeIf { browserVpn })
 
+    /** Всё, что сейчас идёт через ByeByeDPI: список [list] и браузер, если он действует. Для счётчиков на экранах. */
+    fun withBrowser(
+        list: Set<String> = targets,
+        mode: String = vpnMode,
+        customVpn: String? = customVpnPackage,
+    ): Set<String> = withBrowser(mode, customVpn != null, list, browserPackage.takeIf { browserVpn })
+
     /** Включать ByeByeDPI при открытии браузера [browserPackage]. В списки браузеры по-прежнему не попадают. */
     var browserVpn: Boolean
         get() = sp.getBoolean(KEY_BROWSER_VPN, false)
@@ -311,6 +318,9 @@ class Prefs(context: Context) {
         const val VPN_MODE_CUSTOM = "custom"
         const val DELAY_NEVER = -1L
 
+        internal fun withBrowser(mode: String, hasCustomVpn: Boolean, targets: Set<String>, browser: String?): Set<String> =
+            if (browser == null || mode == VPN_MODE_CUSTOM && hasCustomVpn) targets else targets + browser
+
         /** [browser] — выбранный браузер: он идёт через ByeByeDPI, поэтому в режиме «Свой VPN» не действует. */
         internal fun targetsFor(
             mode: String,
@@ -319,7 +329,7 @@ class Prefs(context: Context) {
             vpnTargets: Set<String>,
             browser: String?,
         ): Set<String> {
-            val byeDpi = if (browser == null) targets else targets + browser
+            val byeDpi = withBrowser(mode, hasCustomVpn, targets, browser)
             return when (mode) {
                 VPN_MODE_CUSTOM -> if (hasCustomVpn) vpnTargets else byeDpi
                 // «Авто» — все приложения из обоих списков: для каждого выбирается свой VPN.
