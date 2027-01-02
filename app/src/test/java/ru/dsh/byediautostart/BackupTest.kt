@@ -13,6 +13,8 @@ class BackupTest {
         assertEquals(false, BackupManager.convert("vk_skip_ads", false))
         assertEquals(false, BackupManager.convert("vk_close_note", false))
         assertEquals(true, BackupManager.convert("video_fix", true))
+        assertEquals(true, BackupManager.convert("browser_vpn", true))
+        assertEquals("com.android.chrome", BackupManager.convert("browser_package", "com.android.chrome"))
         assertEquals("-o1 -a1", BackupManager.convert("video_strategy", "-o1 -a1"))
         assertEquals(15_000L, BackupManager.convert("shutdown_delay_ms", 15_000))
         assertEquals(6L, BackupManager.convert("reboot_limit_gb", 6))
@@ -24,6 +26,8 @@ class BackupTest {
     fun `испорченная копия отклоняется`() {
         assertThrows(IllegalArgumentException::class.java) { BackupManager.convert("enabled", "да") }
         assertThrows(IllegalArgumentException::class.java) { BackupManager.convert("shutdown_delay_ms", "15") }
+        assertThrows(IllegalArgumentException::class.java) { BackupManager.convert("browser_vpn", "true") }
+        assertThrows(IllegalArgumentException::class.java) { BackupManager.convert("browser_package", 5) }
         assertThrows(IllegalArgumentException::class.java) { BackupManager.convert("targets", listOf("a", 1)) }
     }
 

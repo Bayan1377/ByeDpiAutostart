@@ -23,12 +23,17 @@ class Prefs(context: Context) {
         set(value) = sp.edit().putStringSet(KEY_VPN_TARGETS, value - TargetPackages.BROWSERS).apply()
 
     /** Какой список целей относится к текущему режиму. */
-    fun targetsForMode(): Set<String> = when (vpnMode) {
-        VPN_MODE_CUSTOM -> if (customVpnPackage != null) vpnTargets else targets
-        // «Авто» — все приложения из обоих списков: для каждого выбирается свой VPN.
-        VPN_MODE_AUTO -> targets + vpnTargets
-        else -> targets
-    }
+    fun targetsForMode(): Set<String> =
+        targetsFor(vpnMode, customVpnPackage != null, targets, vpnTargets, browserPackage.takeIf { browserVpn })
+
+    /** Включать ByeByeDPI при открытии браузера [browserPackage]. В списки браузеры по-прежнему не попадают. */
+    var browserVpn: Boolean
+        get() = sp.getBoolean(KEY_BROWSER_VPN, false)
+        set(value) = sp.edit().putBoolean(KEY_BROWSER_VPN, value).apply()
+
+    var browserPackage: String?
+        get() = sp.getString(KEY_BROWSER_PACKAGE, null)?.takeIf { it in TargetPackages.BROWSERS }
+        set(value) = sp.edit().putString(KEY_BROWSER_PACKAGE, value).apply()
 
     /** Пакет ByeByeDPI, найденный при первом запуске. */
     var byeDpiPackage: String?
@@ -275,6 +280,8 @@ class Prefs(context: Context) {
         private const val KEY_VIDEO_IP = "video_ip"
         private const val KEY_VIDEO_ROUTED = "video_routed"
         private const val KEY_VIDEO_SAVED = "video_saved"
+        private const val KEY_BROWSER_VPN = "browser_vpn"
+        private const val KEY_BROWSER_PACKAGE = "browser_package"
         private const val KEY_REBOOT_LIMIT = "reboot_limit_gb"
         private const val KEY_REBOOT_BOOT = "reboot_boot"
         private const val KEY_REBOOT_DUE = "reboot_due"
@@ -303,6 +310,23 @@ class Prefs(context: Context) {
         const val VPN_MODE_BYEDPI = "byedpi"
         const val VPN_MODE_CUSTOM = "custom"
         const val DELAY_NEVER = -1L
+
+        /** [browser] — выбранный браузер: он идёт через ByeByeDPI, поэтому в режиме «Свой VPN» не действует. */
+        internal fun targetsFor(
+            mode: String,
+            hasCustomVpn: Boolean,
+            targets: Set<String>,
+            vpnTargets: Set<String>,
+            browser: String?,
+        ): Set<String> {
+            val byeDpi = if (browser == null) targets else targets + browser
+            return when (mode) {
+                VPN_MODE_CUSTOM -> if (hasCustomVpn) vpnTargets else byeDpi
+                // «Авто» — все приложения из обоих списков: для каждого выбирается свой VPN.
+                VPN_MODE_AUTO -> byeDpi + vpnTargets
+                else -> byeDpi
+            }
+        }
 
         private val LEGACY_TARGETS: Set<String> = setOf(
             "com.google.android.youtube",

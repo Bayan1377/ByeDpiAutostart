@@ -136,7 +136,7 @@
     <string name="qr_open_failed">Не удалось открыть ссылку</string>
     <string name="qr_close">Закрыть</string>
     <string name="byedpi_setup_title">Подбор и белый список</string>
-    <string name="byedpi_setup_text">Подобрать стратегию за вас программа не может: это делает сам ByeByeDPI.\n\n1. Откройте ByeByeDPI → «Подбор».\n2. Запустите подбор и примените найденную стратегию.\n3. Белый список: ByeByeDPI → «Списки» → «Белый список».\n\nПо умолчанию YouTube и Instagram — в списке ByeByeDPI, Telegram — в списке «Приложения через VPN».</string>
+    <string name="byedpi_setup_text">Подобрать стратегию за вас программа не может: это делает сам ByeByeDPI.\n\n1. Откройте ByeByeDPI → «Подбор».\n2. Запустите подбор и примените найденную стратегию.\n3. Какие приложения идут через ByeByeDPI: «Настройки» → «Фильтр приложений».\n\nПо умолчанию YouTube и Instagram — в списке ByeByeDPI, Telegram — в списке «Приложения через VPN».</string>
     <string name="byedpi_open">Открыть ByeByeDPI</string>
     <string name="byedpi_install_title">ByeByeDPI не установлен</string>
     <string name="byedpi_install_text">Для автоматизации нужен ByeByeDPI. Скачать APK с GitHub и установить?\n\nAndroid покажет системный установщик и попросит разрешение на установку из этого приложения.</string>
@@ -144,6 +144,17 @@
     <string name="byedpi_install_downloading">Загрузка ByeByeDPI…</string>
     <string name="byedpi_install_progress">Скачано: %1$d%%</string>
     <string name="byedpi_install_busy">Загрузка уже идёт</string>
+    <string name="browser_title">Замедленные сайты</string>
+    <string name="browser_switch">Включать для браузера</string>
+    <string name="browser_state_off">Выключено: браузер открывается без ByeByeDPI.</string>
+    <string name="browser_state_on">ByeByeDPI включается, когда открыт %1$s.</string>
+    <string name="browser_state_custom">Сейчас не действует: на главном экране выбран %1$s. Переключите на «Авто» или «ByeByeDPI».</string>
+    <string name="browser_state_own">свой VPN</string>
+    <string name="browser_state_missing">Выбранного браузера больше нет на телефоне. Включите переключатель и выберите другой.</string>
+    <string name="browser_state_none">Подходящего браузера на телефоне нет.</string>
+    <string name="browser_first">Что сделать в первый раз\n1. Включите переключатель и выберите браузер.\n2. Откройте ByeByeDPI, выключите в нём VPN и зайдите в настройки.\n3. Посмотрите «Фильтр приложений». «Нет» — всё готово. «Белый список» — нажмите «Выбрать приложения» и отметьте браузер, иначе сайты пойдут мимо. В «Чёрном списке» его быть не должно.</string>
+    <string name="browser_hint">Что важно знать\n• Помогает сайтам, которые провайдер замедляет или закрывает. Если сайт сам не пускает из вашей страны, нужен обычный VPN.\n• Пока открыт этот браузер, VPN включён для всех сайтов. Банки и государственные сервисы могут это заметить: для них удобнее другой браузер.\n• После выхода из браузера VPN выключится, как для остальных приложений.</string>
+    <string name="browser_pick">Выбрать браузер</string>
     <string name="video_title">Видеосерверы YouTube</string>
     <string name="video_switch">Чинить видеосерверы YouTube</string>
     <string name="video_state_off">Выключено: ByeByeDPI работает как обычно.</string>

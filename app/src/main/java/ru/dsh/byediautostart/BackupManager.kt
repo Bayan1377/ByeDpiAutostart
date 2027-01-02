@@ -97,14 +97,14 @@ object BackupManager {
     }
 
     private val BOOLEANS = setOf(
-        "enabled", "dark_theme", "ring_animation", "quiet_video", "vk_no_ads", "vk_skip_ads", "vk_close_note", "video_fix",
+        "enabled", "dark_theme", "ring_animation", "quiet_video", "vk_no_ads", "vk_skip_ads", "vk_close_note", "video_fix", "browser_vpn",
         "defaults_initialized",
         "screen_off_keep_vpn", "schedule_enabled", "wallpaper_background",
     )
     private val LONGS = setOf("shutdown_delay_ms", "reboot_limit_gb")
     private val SETS = setOf("targets", "vpn_targets")
     private val STRINGS = setOf(
-        "theme_style", "video_strategy", "vpn_mode", "custom_vpn_package", "per_app_delays", "active_profile_id",
+        "theme_style", "video_strategy", "browser_package", "vpn_mode", "custom_vpn_package", "per_app_delays", "active_profile_id",
         "profiles_json", "schedule_rules_json", HistoryStore.KEY,
     )
 
